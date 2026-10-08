@@ -6,7 +6,7 @@ channel persistence; the configured agent runtime processes each message.
 
 **Key requirement:** each channel is an isolated conversation context. Switching channels means switching the active context completely.
 
-**Related:** [OPENCLAW_ASSISTANT_STACK.md](./OPENCLAW_ASSISTANT_STACK.md), [MCP_TOOL_CONTRACT.md](./MCP_TOOL_CONTRACT.md).
+**Canonical core contract:** [`CHANNEL_API_SPEC.md`](https://github.com/karpizin/bunker-ai/blob/main/docs/foundation/CHANNEL_API_SPEC.md). Related runtime contracts remain in the core repository.
 
 ---
 

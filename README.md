@@ -54,8 +54,13 @@ ls app/build/outputs/apk/debug/app-debug.apk
 npm ci
 npm run lint
 npm run build
+npm run audit:runtime
+npm run audit:tooling
 npx cap sync android
 ```
+
+The audit policy and current build-only exceptions are documented in
+[`docs/DEPENDENCY_SECURITY.md`](docs/DEPENDENCY_SECURITY.md).
 
 ## Структура проекта
 - `src/App.tsx` — Навигация и логика подключения.

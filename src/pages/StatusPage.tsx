@@ -46,9 +46,12 @@ export default function StatusPage({ connectionStatus }: StatusPageProps) {
   }, [connectionStatus]);
 
   useEffect(() => {
-    void refresh();
+    const initialRefresh = setTimeout(() => void refresh(), 0);
     const timer = setInterval(() => void refresh(), 15000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initialRefresh);
+      clearInterval(timer);
+    };
   }, [refresh]);
 
   return (

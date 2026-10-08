@@ -32,6 +32,12 @@ function buildWelcomeMessage(channelTitle: string): ChatMessage {
   };
 }
 
+function buildChatMessage(sender: ChatMessage['sender'], text: string): ChatMessage {
+  const timestamp = new Date().getTime();
+  const random = globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
+  return { id: `${random}-${sender}`, sender, text, timestamp };
+}
+
 export default function ChatPage({
   connectionStatus,
   voiceEnabled,
@@ -59,7 +65,7 @@ export default function ChatPage({
   const addMessage = (sender: ChatMessage['sender'], text: string) => {
     onChannelMessagesChange(activeChannelId, [
       ...messages,
-      { id: `${Date.now()}-${sender}`, sender, text, timestamp: Date.now() },
+      buildChatMessage(sender, text),
     ]);
   };
 

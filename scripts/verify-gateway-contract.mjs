@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 
 const baseUrl = (process.argv[2] || process.env.BUNKER_GATEWAY_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
+let authToken = '';
 
 async function request(method, path, payload) {
   const response = await fetch(`${baseUrl}${path}`, {
     method,
-    headers: payload === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: {
+      ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+    },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   });
   const text = await response.text();
@@ -33,6 +37,17 @@ const release = await request('GET', '/version');
 assert.equal(release.schema_version, 'bunker.release/v1');
 assert.equal(release.component, 'bunker-core');
 assert.equal(release.apis?.channels, 'v1');
+assert.equal(release.apis?.auth, 'v1');
+
+const bootstrap = await request('GET', '/v1/auth/bootstrap');
+assert.equal(bootstrap.bootstrap_required, true);
+const grant = await request('POST', '/v1/auth/register', {
+  username: 'mobile-contract',
+  password: 'mobile contract password',
+  client_type: 'mobile',
+});
+authToken = grant.token;
+assert.equal(typeof authToken, 'string');
 
 const listed = await request('GET', '/v1/channels');
 assert.equal(listed.channels.some((channel) => channel.channel_id === 'general'), true);

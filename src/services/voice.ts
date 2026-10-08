@@ -1,11 +1,11 @@
 // BunkerAI Mobile — Voice pipeline service (Whisper STT + Piper TTS)
 
-let whisperBase = '';
-let piperBase = '';
+import { authenticatedHeaders } from './api';
 
-export function setVoiceEndpoints(host: string, whisperPort: number, piperPort: number) {
-  whisperBase = `http://${host}:${whisperPort}`;
-  piperBase = `http://${host}:${piperPort}`;
+let voiceGateway = '';
+
+export function setVoiceEndpoints(host: string, gatewayPort: number) {
+  voiceGateway = `http://${host}:${gatewayPort}`;
 }
 
 /**
@@ -21,8 +21,9 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
   });
   formData.append('file', file);
 
-  const res = await fetch(`${whisperBase}/v1/audio/transcriptions`, {
+  const res = await fetch(`${voiceGateway}/api/voice/transcribe`, {
     method: 'POST',
+    headers: authenticatedHeaders(),
     body: formData,
   });
 
@@ -39,9 +40,9 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
  * Returns audio as ArrayBuffer (WAV).
  */
 export async function synthesizeSpeech(text: string): Promise<ArrayBuffer> {
-  const res = await fetch(`${piperBase}/tts`, {
+  const res = await fetch(`${voiceGateway}/api/voice/speak`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ text }),
   });
 

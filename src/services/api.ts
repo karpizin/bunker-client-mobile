@@ -3,6 +3,7 @@ import type { Channel, ChatMessage, SystemStatus } from '../types';
 import { assertGatewayCompatibility } from './compatibility';
 
 let baseUrl = '';
+let authToken = '';
 
 export function setGatewayBase(host: string, port: number) {
   baseUrl = `http://${host}:${port}`;
@@ -10,6 +11,16 @@ export function setGatewayBase(host: string, port: number) {
 
 export function getGatewayBase(): string {
   return baseUrl;
+}
+
+export function setAuthToken(token: string) {
+  authToken = token;
+}
+
+export function authenticatedHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
+  return headers;
 }
 
 interface OpenClawEvent {
@@ -22,11 +33,21 @@ interface OpenClawEvent {
 }
 
 export function subscribeChannelEvents(channelId: string, onMessage: (message: ChatMessage) => void): () => void {
-	if (typeof EventSource === 'undefined') return () => {};
-	const source = new EventSource(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/stream`);
-	source.onmessage = (message) => {
-		try {
-			const event = JSON.parse(message.data) as OpenClawEvent;
+	const controller = new AbortController();
+	void (async () => {
+		let cursor = '';
+		while (!controller.signal.aborted) {
+			try {
+				const qp = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+				const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/stream${qp}`, {
+					headers: authenticatedHeaders({ Accept: 'text/event-stream' }),
+					signal: controller.signal,
+					cache: 'no-store',
+				});
+				if (!response.ok || !response.body) throw new Error(`Channel stream failed: ${response.status}`);
+				await consumeSSE(response.body, (data, id) => {
+					if (id) cursor = id;
+					const event = JSON.parse(data) as OpenClawEvent;
 			if (!event.text?.trim()) return;
 			const sender = event.type?.startsWith('user_')
 				? 'user'
@@ -42,11 +63,13 @@ export function subscribeChannelEvents(channelId: string, onMessage: (message: C
 				text: event.text,
 				timestamp: event.ts ? Date.parse(event.ts) : Date.now(),
 			});
-		} catch {
-			// EventSource reconnects and the gateway replays durable events.
+				}, controller.signal);
+			} catch {
+				if (!controller.signal.aborted) await new Promise((resolve) => setTimeout(resolve, 800));
+			}
 		}
-	};
-	return () => source.close();
+	})();
+	return () => controller.abort();
 }
 
 function extractAssistantMessage(events: OpenClawEvent[]): string | null {
@@ -71,6 +94,7 @@ async function pollChannelEvents(channelId: string, initialCursor: string | null
   while (Date.now() < deadline) {
     const qp = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
     const res = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/events${qp}`, {
+		headers: authenticatedHeaders(),
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
@@ -92,33 +116,56 @@ async function pollChannelEvents(channelId: string, initialCursor: string | null
 }
 
 function streamChannelEvents(channelId: string, cursor: string | null): Promise<string | null> {
-	if (typeof EventSource === 'undefined') return Promise.resolve(null);
 	return new Promise((resolve) => {
 		const qp = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-		const source = new EventSource(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/stream${qp}`);
-		const timeout = window.setTimeout(() => {
-			source.close();
-			resolve(null);
-		}, 120000);
+		const controller = new AbortController();
+		const timeout = window.setTimeout(() => controller.abort(), 120000);
 		const finish = (value: string | null) => {
 			window.clearTimeout(timeout);
-			source.close();
+			controller.abort();
 			resolve(value);
 		};
-		source.onmessage = (message) => {
-			try {
-				const event = JSON.parse(message.data) as OpenClawEvent;
+		void fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/stream${qp}`, {
+			headers: authenticatedHeaders({ Accept: 'text/event-stream' }),
+			signal: controller.signal,
+			cache: 'no-store',
+		}).then(async (response) => {
+			if (!response.ok || !response.body) return finish(null);
+			await consumeSSE(response.body, (data) => {
+				const event = JSON.parse(data) as OpenClawEvent;
 				if (event.type === 'assistant_message' && event.text?.trim()) {
 					finish(event.text);
 				} else if (event.type === 'system_error') {
 					finish(null);
 				}
-			} catch {
-				// Ignore malformed events and keep the durable stream open.
-			}
-		};
-		source.onerror = () => finish(null);
+			}, controller.signal);
+		}).catch(() => finish(null));
 	});
+}
+
+async function consumeSSE(body: ReadableStream<Uint8Array>, onEvent: (data: string, id: string) => void, signal: AbortSignal) {
+	const reader = body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	try {
+		while (!signal.aborted) {
+			const { value, done } = await reader.read();
+			if (done) return;
+			buffer += decoder.decode(value, { stream: true }).replaceAll('\r\n', '\n');
+			let boundary = buffer.indexOf('\n\n');
+			while (boundary >= 0) {
+				const frame = buffer.slice(0, boundary);
+				buffer = buffer.slice(boundary + 2);
+				const lines = frame.split('\n');
+				const data = lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
+				const id = lines.find((line) => line.startsWith('id:'))?.slice(3).trim() || '';
+				if (data) onEvent(data, id);
+				boundary = buffer.indexOf('\n\n');
+			}
+		}
+	} finally {
+		await reader.cancel().catch(() => undefined);
+	}
 }
 
 type GatewayChannel = {
@@ -145,7 +192,7 @@ function mapChannel(channel: GatewayChannel): Channel {
 
 export async function fetchChannels(): Promise<Channel[]> {
 	await assertGatewayCompatibility(baseUrl);
-	const response = await fetch(`${baseUrl}/v1/channels`, { cache: 'no-store' });
+	const response = await fetch(`${baseUrl}/v1/channels`, { headers: authenticatedHeaders(), cache: 'no-store' });
 	if (!response.ok) throw new Error(`Channel list failed: ${response.status}`);
 	const payload = (await response.json()) as { channels?: GatewayChannel[] };
 	return (payload.channels || []).map(mapChannel);
@@ -155,7 +202,7 @@ export async function createChannel(title: string, continueFromChannelId?: strin
 	await assertGatewayCompatibility(baseUrl);
 	const response = await fetch(`${baseUrl}/v1/channels`, {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
+		headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
 		body: JSON.stringify({
 			title,
 			context_mode: 'hybrid',
@@ -175,14 +222,14 @@ export async function createChannel(title: string, continueFromChannelId?: strin
 
 export async function fetchChannelMessages(channelId: string): Promise<ChatMessage[]> {
 	await assertGatewayCompatibility(baseUrl);
-	const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, { cache: 'no-store' });
+	const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, { headers: authenticatedHeaders(), cache: 'no-store' });
 	if (!response.ok) throw new Error(`Channel history failed: ${response.status}`);
 	const payload = (await response.json()) as { messages?: ChatMessage[] };
 	return payload.messages || [];
 }
 
 export async function fetchStatus(): Promise<SystemStatus> {
-  const res = await fetch(`${baseUrl}/api/status`, { cache: 'no-store' });
+  const res = await fetch(`${baseUrl}/api/status`, { headers: authenticatedHeaders(), cache: 'no-store' });
   if (!res.ok) throw new Error(`Status failed: ${res.status}`);
   return res.json();
 }
@@ -206,7 +253,7 @@ export async function sendChat(message: string, channelId: string): Promise<stri
   try {
     const openClawRes = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         message_id: `m-${Date.now()}`,
         role: 'user',
@@ -241,7 +288,7 @@ export async function sendChat(message: string, channelId: string): Promise<stri
   // Backward-compatible fallback: direct Bunker chat endpoint.
   const res = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ message }),
   });
   const data = await res.json();

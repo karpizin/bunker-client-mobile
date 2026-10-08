@@ -9,6 +9,12 @@ API contract is documented in [`docs/CHANNEL_API.md`](docs/CHANNEL_API.md).
 Приложение служит пультом управления для локального AI Gateway. Оно позволяет взаимодействовать с ИИ голосом и текстом, переключать устройства, а также мониторить метрики сервера (Gateway, Qdrant, Ollama, загруженные модели).
 Вся обработка, включая STT (распознавание аудио через Whisper) и TTS (синтез речи через Piper), происходит на локальном сервере.
 
+Перед доступом к чату, истории и голосу приложение требует регистрацию или
+вход. Нативная сборка хранит отзывной session token в iOS Keychain или Android
+Keystore; browser preview использует только session storage. Каналы всегда
+загружаются заново после проверки пользователя, поэтому локальный кэш одного
+пользователя не показывается другому.
+
 ## Доступные экраны
 - **Чат** – Главный экран. Ввод текста, `Hold-to-Talk` для голоса, панель Quick Actions (температура, реле, поиск в вики).
 - **Статус (Мониторинг)** – Состояние сервисов BunkerAI Gateway, работает с автообновлением.
@@ -64,7 +70,7 @@ The audit policy and current build-only exceptions are documented in
 
 The supported core range and API versions are declared in
 [`contracts/release.json`](contracts/release.json). CI verifies the client
-against both core `v0.2.0` and current core `main` using a real gateway image.
+against the declared core `0.3.x` line using a real gateway image.
 
 ## Структура проекта
 - `src/App.tsx` — Навигация и логика подключения.

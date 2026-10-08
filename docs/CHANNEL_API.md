@@ -1,6 +1,8 @@
-# Bunker AI: Mobile <-> OpenClaw Channels Spec (v1)
+# Bunker AI Channel API Specification (v1)
 
-This document defines how the mobile app should connect to OpenClaw using a **multi-channel conversation model** instead of a single global chat.
+This document defines the versioned multi-channel API shared by Bunker Console,
+Bunker Mobile and compatible local clients. The gateway owns transport and
+channel persistence; the configured agent runtime processes each message.
 
 **Key requirement:** each channel is an isolated conversation context. Switching channels means switching the active context completely.
 
@@ -52,11 +54,15 @@ These are UX defaults only; users can create custom channels.
 
 ---
 
-## 3. API contract (mobile channel adapter in OpenClaw)
+## 3. Versioned gateway API contract
+
+The canonical base path is `/v1/channels`. Core temporarily exposes
+`/channels/mobile` as a compatibility alias for clients released before this
+contract was versioned. New clients must not use the legacy path.
 
 ### 3.1 Create channel
 
-- `POST /channels/mobile`
+- `POST /v1/channels`
 
 Request:
 
@@ -80,7 +86,7 @@ Response:
 
 ### 3.2 List channels
 
-- `GET /channels/mobile`
+- `GET /v1/channels`
 
 Response:
 
@@ -98,7 +104,7 @@ Response:
 
 ### 3.3 Send message to channel
 
-- `POST /channels/mobile/{channel_id}/messages`
+- `POST /v1/channels/{channel_id}/messages`
 
 Request:
 
@@ -122,7 +128,7 @@ Response:
 
 ### 3.4 Receive events (polling mode)
 
-- `GET /channels/mobile/{channel_id}/events?cursor=ev_8841`
+- `GET /v1/channels/{channel_id}/events?cursor=ev_8841`
 
 Response:
 
@@ -138,7 +144,7 @@ Response:
 
 ### 3.5 Receive events (realtime mode, optional)
 
-- `GET /channels/mobile/{channel_id}/stream` (SSE) or `WS /channels/mobile/{channel_id}/ws`
+- `GET /v1/channels/{channel_id}/stream` (SSE) or `WS /v1/channels/{channel_id}/ws`
 
 Use realtime only when network is stable; polling remains mandatory fallback.
 
@@ -180,25 +186,26 @@ For sensitive channels (`Diagnostics`, `Admin`), prefer `channel_local`.
 
 ---
 
-## 7. Mobile app changes (current prototype)
+## 7. Client behavior
 
-Current prototype uses one chat and posts directly to Bunker `/api/chat`. To align with OpenClaw channel workflow:
+Console and mobile clients use channel-aware state and keep local cached history
+keyed by `channel_id`:
 
-1. Replace single-chat service with channel-aware OpenClaw API client.
-2. Add channel list screen and active channel selector.
-3. Keep local cached history keyed by `channel_id`.
-4. Route all send/receive through `/channels/mobile/{channel_id}/...`.
-5. Keep voice pipeline but bind STT/TTS events to active `channel_id`.
+1. Load or create a channel before sending messages.
+2. Keep an explicit active channel selector.
+3. Route all send/receive through `/v1/channels/{channel_id}/...`.
+4. Bind STT/TTS events to the active `channel_id`.
+5. Use `/api/chat` only as a temporary fallback for old core releases.
 
 ---
 
-## 8. Minimal migration plan
+## 8. Migration status
 
-1. **Phase 1:** Add channel list + local state in mobile UI.
-2. **Phase 2:** Introduce OpenClaw mobile channel adapter API.
-3. **Phase 3:** Move chat transport from Bunker `/api/chat` to OpenClaw channel endpoints.
-4. **Phase 4:** Enable per-channel policy and memory scope.
-5. **Phase 5:** Add realtime stream (SSE/WS) as optional upgrade.
+1. **Complete:** channel list, local state and isolated event history.
+2. **Complete:** versioned gateway routes plus legacy alias.
+3. **Complete:** console and mobile transport use `/v1/channels`.
+4. **Pending:** enforce per-channel policy and memory scope.
+5. **Pending:** add realtime stream (SSE/WS) as an optional upgrade.
 
 ---
 
@@ -215,3 +222,4 @@ Current prototype uses one chat and posts directly to Bunker `/api/chat`. To ali
 ## 10. Change Log
 
 - **2026-04-13:** Initial mobile multi-channel context isolation spec for OpenClaw integration.
+- **2026-10-08:** Promoted `/v1/channels` to the shared client contract and retained `/channels/mobile` as a migration alias.

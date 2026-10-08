@@ -38,7 +38,7 @@ async function pollChannelEvents(channelId: string, initialCursor: string | null
 
   while (Date.now() < deadline) {
     const qp = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-    const res = await fetch(`${baseUrl}/channels/mobile/${encodeURIComponent(channelId)}/events${qp}`, {
+    const res = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/events${qp}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
@@ -78,9 +78,9 @@ export async function checkHealth(): Promise<boolean> {
 }
 
 export async function sendChat(message: string, channelId: string): Promise<string> {
-  // Preferred flow: OpenClaw mobile channel API (topic-based context isolation)
+  // Preferred flow: versioned channel API with topic-based context isolation.
   try {
-    const openClawRes = await fetch(`${baseUrl}/channels/mobile/${encodeURIComponent(channelId)}/messages`, {
+    const openClawRes = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

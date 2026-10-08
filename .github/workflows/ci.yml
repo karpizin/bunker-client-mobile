@@ -19,7 +19,7 @@ jobs:
       - run: npm ci
       - name: Block high-severity runtime vulnerabilities
         run: npm run audit:runtime
-      - name: Block critical build-tool vulnerabilities
+      - name: Block moderate build-tool vulnerabilities
         run: npm run audit:tooling
       - run: npm run release:check
       - run: npm run lint

@@ -1,5 +1,6 @@
 // BunkerAI Mobile — Gateway API service
 import type { SystemStatus } from '../types';
+import { assertGatewayCompatibility } from './compatibility';
 
 let baseUrl = '';
 
@@ -67,6 +68,7 @@ export async function fetchStatus(): Promise<SystemStatus> {
 
 export async function checkHealth(): Promise<boolean> {
   try {
+    await assertGatewayCompatibility(baseUrl);
     const res = await fetch(`${baseUrl}/health`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(3000),
@@ -78,6 +80,7 @@ export async function checkHealth(): Promise<boolean> {
 }
 
 export async function sendChat(message: string, channelId: string): Promise<string> {
+  await assertGatewayCompatibility(baseUrl);
   // Preferred flow: versioned channel API with topic-based context isolation.
   try {
     const openClawRes = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, {

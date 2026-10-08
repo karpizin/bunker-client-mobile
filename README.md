@@ -62,6 +62,10 @@ npx cap sync android
 The audit policy and current build-only exceptions are documented in
 [`docs/DEPENDENCY_SECURITY.md`](docs/DEPENDENCY_SECURITY.md).
 
+The supported core range and API versions are declared in
+[`contracts/release.json`](contracts/release.json). CI verifies the client
+against both core `v0.2.0` and current core `main` using a real gateway image.
+
 ## Структура проекта
 - `src/App.tsx` — Навигация и логика подключения.
 - `src/services/` — Инкапсулированная логика `api.ts`, `voice.ts`, `discovery.ts` (mDNS), `storage.ts`.

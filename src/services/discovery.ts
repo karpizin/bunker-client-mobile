@@ -1,6 +1,7 @@
 // BunkerAI Mobile — Server discovery service
 // Attempts mDNS-style discovery first, then falls back to common local addresses.
 
+import { assertGatewayCompatibility } from './compatibility';
 
 const COMMON_HOSTS = [
   'bunker.local',
@@ -14,7 +15,9 @@ const COMMON_HOSTS = [
  */
 async function probeHost(host: string, port: number): Promise<boolean> {
   try {
-    const res = await fetch(`http://${host}:${port}/health`, {
+    const baseUrl = `http://${host}:${port}`;
+    await assertGatewayCompatibility(baseUrl);
+    const res = await fetch(`${baseUrl}/health`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(2000),
     });

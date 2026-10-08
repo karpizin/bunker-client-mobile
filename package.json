@@ -1,7 +1,7 @@
 {
   "name": "@bunker/client-mobile",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "audit:runtime": "npm audit --omit=dev --audit-level=high",
-    "audit:tooling": "npm audit --audit-level=critical"
+    "audit:tooling": "npm audit --audit-level=critical",
+    "release:check": "node scripts/verify-release-metadata.mjs",
+    "contract:gateway": "node scripts/verify-gateway-contract.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.5.3",

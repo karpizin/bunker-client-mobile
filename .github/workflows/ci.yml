@@ -21,6 +21,7 @@ jobs:
         run: npm run audit:runtime
       - name: Block critical build-tool vulnerabilities
         run: npm run audit:tooling
+      - run: npm run release:check
       - run: npm run lint
       - run: npm run build
       - run: npx cap sync android

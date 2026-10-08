@@ -1,0 +1,10 @@
+{
+  "schema_version": "bunker.client-release/v1",
+  "component": "bunker-client-mobile",
+  "version": "0.1.0",
+  "requires": {
+    "core": ">=0.2.0 <0.3.0",
+    "channels_api": "v1"
+  },
+  "ci_core_refs": ["v0.2.0", "main"]
+}

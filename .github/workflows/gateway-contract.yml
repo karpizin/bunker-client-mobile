@@ -1,0 +1,54 @@
+name: Gateway contract
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "31 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        core-ref: [v0.2.0, main]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check out compatible core
+        uses: actions/checkout@v4
+        with:
+          repository: karpizin/bunker-ai
+          ref: ${{ matrix.core-ref }}
+          path: core
+          ssh-key: ${{ secrets.BUNKER_CORE_DEPLOY_KEY }}
+      - name: Build gateway and verify mobile contract
+        run: |
+          set -euo pipefail
+          core_version="$(tr -d '[:space:]' < core/VERSION)"
+          core_commit="$(git -C core rev-parse --short=12 HEAD)"
+          image="bunker-gateway-mobile-contract:${core_version}"
+          container="bunker-gateway-mobile-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "${container}" >/dev/null 2>&1 || true' EXIT
+          docker build \
+            --build-arg "BUNKER_VERSION=${core_version}" \
+            --build-arg "BUNKER_COMMIT=${core_commit}" \
+            --build-arg "BUNKER_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --tag "${image}" core/backend
+          docker run --detach --name "${container}" \
+            --publish 127.0.0.1::8080 \
+            --env BUNKER_PROFILE=airgap-core \
+            --env BUNKER_MCP_ENABLED=false \
+            "${image}" >/dev/null
+          port="$(docker port "${container}" 8080/tcp | awk -F: 'NR == 1 {print $NF}')"
+          NO_PROXY="127.0.0.1,localhost" no_proxy="127.0.0.1,localhost" \
+            npm run contract:gateway -- "http://127.0.0.1:${port}"

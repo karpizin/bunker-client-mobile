@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import type { ChatMessage, VoiceState, ConnectionStatus, Channel } from '../types';
-import { sendChat } from '../services/api';
+import { sendChat, subscribeChannelEvents } from '../services/api';
 import { transcribeAudio, synthesizeSpeech, playAudio } from '../services/voice';
 import '../styles/chat.css';
 
@@ -18,16 +18,17 @@ interface ChatPageProps {
   channels: Channel[];
   activeChannelId: string;
   messagesByChannel: Record<string, ChatMessage[]>;
-  onSwitchChannel: (channelId: string) => void;
-  onCreateChannel: (title: string) => void;
-  onChannelMessagesChange: (channelId: string, messages: ChatMessage[]) => void;
+  onSwitchChannel: (channelId: string) => void | Promise<void>;
+  onCreateChannel: (title: string, continueFromChannelId?: string) => void | Promise<void>;
+  onAppendMessage: (channelId: string, message: ChatMessage) => void;
+  onReloadChannel: (channelId: string) => Promise<void>;
 }
 
 function buildWelcomeMessage(channelTitle: string): ChatMessage {
   return {
     id: `system-welcome-${channelTitle}`,
     sender: 'system',
-    text: `Канал "${channelTitle}" активен. Контекст изолирован.`,
+    text: `Канал "${channelTitle}" активен. Свежая история локальна, а релевантный контекст пользователя доступен в гибридном режиме.`,
     timestamp: 0,
   };
 }
@@ -46,7 +47,8 @@ export default function ChatPage({
   messagesByChannel,
   onSwitchChannel,
   onCreateChannel,
-  onChannelMessagesChange,
+  onAppendMessage,
+  onReloadChannel,
 }: ChatPageProps) {
   const [input, setInput] = useState('');
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
@@ -62,11 +64,15 @@ export default function ChatPage({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeChannelId, messageCount]);
 
+  useEffect(() => {
+    if (connectionStatus !== 'connected') return;
+    return subscribeChannelEvents(activeChannelId, (message) => {
+      onAppendMessage(activeChannelId, message);
+    });
+  }, [activeChannelId, connectionStatus, onAppendMessage]);
+
   const addMessage = (sender: ChatMessage['sender'], text: string) => {
-    onChannelMessagesChange(activeChannelId, [
-      ...messages,
-      buildChatMessage(sender, text),
-    ]);
+    onAppendMessage(activeChannelId, buildChatMessage(sender, text));
   };
 
   async function submitPrompt(prompt: string) {
@@ -81,6 +87,7 @@ export default function ChatPage({
     try {
       const response = await sendChat(trimmed, activeChannelId);
       addMessage('agent', response);
+      await onReloadChannel(activeChannelId);
 
       if (voiceEnabled) {
         setVoiceState('speaking');
@@ -160,7 +167,11 @@ export default function ChatPage({
   function onCreateChannelClick() {
     const title = window.prompt('Название канала');
     if (!title || !title.trim()) return;
-    onCreateChannel(title.trim());
+    const continueCurrent = window.confirm('Продолжить в новом канале текущую задачу и перенести её контекст?');
+    void Promise.resolve(onCreateChannel(title.trim(), continueCurrent ? activeChannelId : undefined)).catch((error) => {
+      const message = error instanceof Error ? error.message : 'Не удалось создать канал';
+      addMessage('system', `Ошибка создания канала: ${message}`);
+    });
   }
 
   function voiceStateLabel(): string {
@@ -186,7 +197,7 @@ export default function ChatPage({
           <button
             key={channel.id}
             className={`channel-chip ${channel.id === activeChannelId ? 'active' : ''}`}
-            onClick={() => onSwitchChannel(channel.id)}
+            onClick={() => void onSwitchChannel(channel.id)}
           >
             {channel.title}
           </button>

@@ -26,10 +26,13 @@ export interface ChatMessage {
 }
 
 export interface Channel {
-  id: string;
-  title: string;
-  topic?: string;
-  updatedAt: number;
+	id: string;
+	title: string;
+	topic?: string;
+	contextMode?: 'hybrid' | 'isolated';
+	memoryScope?: 'shared_user' | 'channel_local' | 'read_shared_write_local';
+	continueFromChannelId?: string;
+	updatedAt: number;
 }
 
 export type VoiceState = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking';

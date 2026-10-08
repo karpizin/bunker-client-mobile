@@ -11,7 +11,13 @@ import {
   saveChannelMessages,
 } from './services/storage';
 import { discoverServer } from './services/discovery';
-import { setGatewayBase, checkHealth } from './services/api';
+import {
+  setGatewayBase,
+  checkHealth,
+  createChannel,
+  fetchChannelMessages,
+  fetchChannels,
+} from './services/api';
 import { setVoiceEndpoints } from './services/voice';
 import ChatPage from './pages/ChatPage';
 import StatusPage from './pages/StatusPage';
@@ -40,6 +46,28 @@ export default function App() {
       if (alive) {
         setConnectionStatus('connected');
         setServerHost(host);
+        try {
+          const remoteChannels = await fetchChannels();
+          if (remoteChannels.length > 0) {
+            setChannels(remoteChannels);
+            void saveChannels(remoteChannels);
+            const histories = await Promise.all(
+              remoteChannels.map(async (channel) => [channel.id, await fetchChannelMessages(channel.id)] as const)
+            );
+            const remoteMessages = Object.fromEntries(histories);
+            setMessagesByChannel(remoteMessages);
+            void saveChannelMessages(remoteMessages);
+            setActiveChannelId((current) => {
+              const next = remoteChannels.some((channel) => channel.id === current)
+                ? current
+                : remoteChannels[0].id;
+              void saveActiveChannelId(next);
+              return next;
+            });
+          }
+        } catch {
+          // Keep the local cache available while the server state recovers.
+        }
       } else {
         setConnectionStatus('offline');
       }
@@ -110,25 +138,50 @@ export default function App() {
     }
   }
 
-  function handleSwitchChannel(channelId: string) {
+  async function handleSwitchChannel(channelId: string) {
     setActiveChannelId(channelId);
-    void saveActiveChannelId(channelId);
+    await saveActiveChannelId(channelId);
+    if (connectionStatus === 'connected') {
+      try {
+        const messages = await fetchChannelMessages(channelId);
+        setMessagesByChannel((current) => {
+          const next = { ...current, [channelId]: messages };
+          void saveChannelMessages(next);
+          return next;
+        });
+      } catch {
+        // Keep cached history if the server is temporarily unavailable.
+      }
+    }
   }
 
-  function handleCreateChannel(title: string) {
-    const id = `ch-${Date.now()}`;
-    const channel: Channel = { id, title, updatedAt: Date.now() };
-    const next = [...channels, channel];
-    setChannels(next);
-    setActiveChannelId(id);
-    void Promise.all([saveChannels(next), saveActiveChannelId(id)]);
+  async function handleCreateChannel(title: string, continueFromChannelId?: string) {
+    const channel = await createChannel(title, continueFromChannelId);
+    const remoteChannels = await fetchChannels();
+    setChannels(remoteChannels);
+    setActiveChannelId(channel.id);
+    setMessagesByChannel((current) => ({ ...current, [channel.id]: [] }));
+    await Promise.all([saveChannels(remoteChannels), saveActiveChannelId(channel.id)]);
   }
 
-  function handleChannelMessagesChange(channelId: string, messages: ChatMessage[]) {
-    const next = { ...messagesByChannel, [channelId]: messages };
-    setMessagesByChannel(next);
-    void saveChannelMessages(next);
-  }
+  const handleAppendMessage = useCallback((channelId: string, message: ChatMessage) => {
+    setMessagesByChannel((current) => {
+      const existing = current[channelId] || [];
+      if (existing.some((item) => item.id === message.id)) return current;
+      const next = { ...current, [channelId]: [...existing, message] };
+      void saveChannelMessages(next);
+      return next;
+    });
+  }, []);
+
+  const handleReloadChannel = useCallback(async (channelId: string) => {
+    const messages = await fetchChannelMessages(channelId);
+    setMessagesByChannel((current) => {
+      const next = { ...current, [channelId]: messages };
+      void saveChannelMessages(next);
+      return next;
+    });
+  }, []);
 
   return (
     <div className="app-shell">
@@ -156,7 +209,8 @@ export default function App() {
             messagesByChannel={messagesByChannel}
             onSwitchChannel={handleSwitchChannel}
             onCreateChannel={handleCreateChannel}
-            onChannelMessagesChange={handleChannelMessagesChange}
+            onAppendMessage={handleAppendMessage}
+            onReloadChannel={handleReloadChannel}
           />
         )}
         {page === 'status' && (

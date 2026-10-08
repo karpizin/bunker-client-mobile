@@ -4,7 +4,9 @@ This document defines the versioned multi-channel API shared by Bunker Console,
 Bunker Mobile and compatible local clients. The gateway owns transport and
 channel persistence; the configured agent runtime processes each message.
 
-**Key requirement:** each channel is an isolated conversation context. Switching channels means switching the active context completely.
+**Key requirement:** a user's channel history is server-authoritative and
+available to every authenticated client. The default hybrid mode can use
+bounded relevant same-user context; `channel_local` remains strictly isolated.
 
 **Canonical core contract:** [`CHANNEL_API_SPEC.md`](https://github.com/karpizin/bunker-ai/blob/main/docs/foundation/CHANNEL_API_SPEC.md). Related runtime contracts remain in the core repository.
 
@@ -18,7 +20,10 @@ channel persistence; the configured agent runtime processes each message.
   - context window lifecycle;
   - memory namespace policy;
   - optional permissions profile (e.g. safe/home/admin).
-- Switching channel `A -> B` must not carry short-term chat history from `A` into `B`.
+- Switching channel `A -> B` does not copy the complete transcript from `A`.
+- Default `hybrid` mode may retrieve a bounded relevant fragment from another
+  channel owned by the same user.
+- `continue_from_channel_id` explicitly carries recent task context.
 - Long-term memory sharing is configurable:
   - default: shared user memory, isolated recent context;
   - optional strict mode: per-channel memory namespaces.
@@ -37,6 +42,8 @@ channel persistence; the configured agent runtime processes each message.
   "mode": "assistant",
   "policy_profile": "home_safe",
   "memory_scope": "shared_user",
+  "context_mode": "hybrid",
+  "continue_from_channel_id": "ch_previous_task",
   "created_at": "2026-04-13T13:00:00Z",
   "updated_at": "2026-04-13T13:25:10Z"
 }
@@ -71,7 +78,9 @@ Request:
   "title": "Home Ops",
   "topic": "Home automation and status",
   "policy_profile": "home_safe",
-  "memory_scope": "shared_user"
+  "memory_scope": "shared_user",
+  "context_mode": "hybrid",
+  "continue_from_channel_id": ""
 }
 ```
 
@@ -92,6 +101,7 @@ Response:
 
 ```json
 {
+  "active_channel_id": "ch_general",
   "channels": [
     {
       "channel_id": "ch_general",
@@ -102,7 +112,14 @@ Response:
 }
 ```
 
-### 3.3 Send message to channel
+### 3.3 Select active channel
+
+- `PUT /v1/channels/{channel_id}/active`
+
+The active channel belongs to the authenticated user and is shared across that
+user's web, mobile and voice sessions.
+
+### 3.4 Send message to channel
 
 - `POST /v1/channels/{channel_id}/messages`
 
@@ -126,7 +143,7 @@ Response:
 }
 ```
 
-### 3.4 Receive events (polling mode)
+### 3.5 Receive events (polling mode)
 
 - `GET /v1/channels/{channel_id}/events?cursor=ev_8841`
 
@@ -142,24 +159,27 @@ Response:
 }
 ```
 
-### 3.5 Receive events (realtime mode, optional)
+### 3.6 Receive events (realtime mode)
 
-- `GET /v1/channels/{channel_id}/stream` (SSE) or `WS /v1/channels/{channel_id}/ws`
+- `GET /v1/channels/{channel_id}/stream?cursor=ev_8841` (SSE)
 
-Use realtime only when network is stable; polling remains mandatory fallback.
+SSE uses durable event IDs and reconnect cursors. Polling remains a compatibility fallback.
 
 ---
 
 ## 4. Context isolation rules
 
-On each inbound user message, OpenClaw runtime must load context from the selected `channel_id` only:
+On each inbound message, runtime builds bounded context:
 
 - include channel system prompt/profile;
 - include channel-local recent transcript;
 - include channel-approved memory retrieval results;
-- exclude recent transcript from all other channels.
+- include an explicitly linked continuation channel when configured;
+- in `hybrid`, optionally include relevant history from another channel owned
+  by the same user, excluding `channel_local` channels;
+- always exclude all other users.
 
-This guarantees deterministic context switching in the mobile UX.
+`isolated` disables automatic cross-channel retrieval.
 
 ---
 
@@ -188,31 +208,33 @@ For sensitive channels (`Diagnostics`, `Admin`), prefer `channel_local`.
 
 ## 7. Client behavior
 
-Console and mobile clients use channel-aware state and keep local cached history
-keyed by `channel_id`:
+The gateway is authoritative for channels, active selection and history:
 
-1. Load or create a channel before sending messages.
-2. Keep an explicit active channel selector.
+1. Restore `active_channel_id` after authentication.
+2. Persist explicit switches through `PUT /v1/channels/{id}/active`.
 3. Route all send/receive through `/v1/channels/{channel_id}/...`.
 4. Bind STT/TTS events to the active `channel_id`.
-5. Use `/api/chat` only as a temporary fallback for old core releases.
+5. Never display another user's local cache before authentication completes.
 
 ---
 
 ## 8. Migration status
 
-1. **Complete:** channel list, local state and isolated event history.
-2. **Complete:** versioned gateway routes plus legacy alias.
-3. **Complete:** console and mobile transport use `/v1/channels`.
-4. **Pending:** enforce per-channel policy and memory scope.
-5. **Pending:** add realtime stream (SSE/WS) as an optional upgrade.
+1. **Complete:** canonical server-side channels and messages.
+2. **Complete:** authenticated multi-user isolation and revocable sessions.
+3. **Complete:** hybrid same-user context with private-channel exclusion.
+4. **Complete:** durable SSE plus polling fallback.
+5. **Complete:** active conversation synchronization across clients.
+6. **Pending:** memory management UI, summaries and compaction.
 
 ---
 
 ## 9. Acceptance criteria
 
 - User can create and switch channels.
-- Messages in channel `A` never appear in channel `B`.
+- A second session of the same user restores the active channel and history.
+- Another user cannot list, read, activate or stream that channel.
+- Private `channel_local` content never enters hybrid retrieval.
 - Assistant behavior and context differ by channel profile.
 - Channel switch latency is low enough for regular use (<300 ms local list/switch action target).
 - Audit logs include `channel_id` for all tool invocations.
@@ -223,3 +245,5 @@ keyed by `channel_id`:
 
 - **2026-04-13:** Initial mobile multi-channel context isolation spec for OpenClaw integration.
 - **2026-10-08:** Promoted `/v1/channels` to the shared client contract and retained `/channels/mobile` as a migration alias.
+- **2026-10-08:** Added hybrid same-user continuity, durable SSE and
+  server-authoritative active conversation synchronization.

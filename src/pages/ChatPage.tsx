@@ -65,7 +65,7 @@ export default function ChatPage({
   }, [activeChannelId, messageCount]);
 
   useEffect(() => {
-    if (connectionStatus !== 'connected') return;
+    if (connectionStatus !== 'connected' || !activeChannelId) return;
     return subscribeChannelEvents(activeChannelId, (message) => {
       onAppendMessage(activeChannelId, message);
     });
@@ -77,7 +77,7 @@ export default function ChatPage({
 
   async function submitPrompt(prompt: string) {
     const trimmed = prompt.trim();
-    if (!trimmed || isSending || connectionStatus !== 'connected') return;
+    if (!trimmed || !activeChannelId || isSending || connectionStatus !== 'connected') return;
 
     addMessage('user', trimmed);
     setInput('');

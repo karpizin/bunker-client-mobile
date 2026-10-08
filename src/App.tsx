@@ -5,10 +5,11 @@ import { loadSettings } from './services/storage';
 import { discoverServer } from './services/discovery';
 import {
   setGatewayBase,
+  activateChannel,
   checkHealth,
   createChannel,
   fetchChannelMessages,
-  fetchChannels,
+  fetchChannelWorkspace,
   setAuthToken,
 } from './services/api';
 import { setVoiceEndpoints } from './services/voice';
@@ -59,15 +60,17 @@ export default function App() {
           setAuthToken(token);
           currentUser = await fetchCurrentUser(token);
           if (!currentUser && token) await clearSessionToken();
-          setAuthUser(currentUser);
         } catch {
-          setAuthUser(null);
-        } finally {
-          setAuthReady(true);
+          // The stored token is missing, expired or no longer valid.
         }
-        if (!currentUser) return;
+        if (!currentUser) {
+          setAuthUser(null);
+          setAuthReady(true);
+          return;
+        }
         try {
-          const remoteChannels = await fetchChannels();
+          const workspace = await fetchChannelWorkspace();
+          const remoteChannels = workspace.channels;
           if (remoteChannels.length > 0) {
             setChannels(remoteChannels);
             const histories = await Promise.all(
@@ -75,15 +78,18 @@ export default function App() {
             );
             const remoteMessages = Object.fromEntries(histories);
             setMessagesByChannel(remoteMessages);
-            setActiveChannelId((current) => {
-              const next = remoteChannels.some((channel) => channel.id === current)
-                ? current
-                : remoteChannels[0].id;
-              return next;
-            });
+            const activeChannelId = remoteChannels.some((channel) => channel.id === workspace.activeChannelId)
+              ? workspace.activeChannelId
+              : remoteChannels[0].id;
+            setActiveChannelId(activeChannelId);
           }
         } catch {
-          // Keep the local cache available while the server state recovers.
+          setChannels([]);
+          setMessagesByChannel({});
+          setActiveChannelId('');
+        } finally {
+          setAuthUser(currentUser);
+          setAuthReady(true);
         }
       } else {
         setConnectionStatus('offline');
@@ -148,9 +154,8 @@ export default function App() {
     }
   }
 
-  async function handleAuthenticated(user: AuthUser) {
-    setAuthUser(user);
-    setAuthReady(true);
+  async function handleAuthenticated() {
+    setAuthReady(false);
     await connectToServer(serverHost, settings);
   }
 
@@ -165,6 +170,7 @@ export default function App() {
     setActiveChannelId(channelId);
     if (connectionStatus === 'connected') {
       try {
+        await activateChannel(channelId);
         const messages = await fetchChannelMessages(channelId);
         setMessagesByChannel((current) => {
           const next = { ...current, [channelId]: messages };
@@ -178,9 +184,9 @@ export default function App() {
 
   async function handleCreateChannel(title: string, continueFromChannelId?: string) {
     const channel = await createChannel(title, continueFromChannelId);
-    const remoteChannels = await fetchChannels();
-    setChannels(remoteChannels);
-    setActiveChannelId(channel.id);
+    const workspace = await fetchChannelWorkspace();
+    setChannels(workspace.channels);
+    setActiveChannelId(workspace.activeChannelId || channel.id);
     setMessagesByChannel((current) => ({ ...current, [channel.id]: [] }));
   }
 
@@ -215,7 +221,7 @@ export default function App() {
   }
 
   if (!authUser) {
-    return <AuthPage bootstrapRequired={bootstrapRequired} onAuthenticated={(user) => void handleAuthenticated(user)} />;
+    return <AuthPage bootstrapRequired={bootstrapRequired} onAuthenticated={() => void handleAuthenticated()} />;
   }
 
   return (

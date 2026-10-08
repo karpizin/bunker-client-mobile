@@ -191,11 +191,27 @@ function mapChannel(channel: GatewayChannel): Channel {
 }
 
 export async function fetchChannels(): Promise<Channel[]> {
+	return (await fetchChannelWorkspace()).channels;
+}
+
+export async function fetchChannelWorkspace(): Promise<{ channels: Channel[]; activeChannelId: string }> {
 	await assertGatewayCompatibility(baseUrl);
 	const response = await fetch(`${baseUrl}/v1/channels`, { headers: authenticatedHeaders(), cache: 'no-store' });
 	if (!response.ok) throw new Error(`Channel list failed: ${response.status}`);
-	const payload = (await response.json()) as { channels?: GatewayChannel[] };
-	return (payload.channels || []).map(mapChannel);
+	const payload = (await response.json()) as { channels?: GatewayChannel[]; active_channel_id?: string };
+	return {
+		channels: (payload.channels || []).map(mapChannel),
+		activeChannelId: payload.active_channel_id || '',
+	};
+}
+
+export async function activateChannel(channelId: string): Promise<void> {
+	await assertGatewayCompatibility(baseUrl);
+	const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/active`, {
+		method: 'PUT',
+		headers: authenticatedHeaders(),
+	});
+	if (!response.ok) throw new Error(`Channel activation failed: ${response.status}`);
 }
 
 export async function createChannel(title: string, continueFromChannelId?: string): Promise<Channel> {
@@ -214,8 +230,8 @@ export async function createChannel(title: string, continueFromChannelId?: strin
 	if (!response.ok || !payload.channel_id) {
 		throw new Error(payload.error || `Channel creation failed: ${response.status}`);
 	}
-	const channels = await fetchChannels();
-	const created = channels.find((channel) => channel.id === payload.channel_id);
+	const workspace = await fetchChannelWorkspace();
+	const created = workspace.channels.find((channel) => channel.id === payload.channel_id);
 	if (!created) throw new Error('Created channel was not returned by the gateway');
 	return created;
 }

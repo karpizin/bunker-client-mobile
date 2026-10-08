@@ -1,0 +1,70 @@
+# BunkerAI Mobile App
+
+This client is versioned independently from the Bunker AI gateway. The default
+API contract is documented in [`docs/CHANNEL_API.md`](docs/CHANNEL_API.md).
+
+Мобильное Android-приложение (Capacitor + React) для офлайн управления узлом BunkerAI.
+
+## Описание
+Приложение служит пультом управления для локального AI Gateway. Оно позволяет взаимодействовать с ИИ голосом и текстом, переключать устройства, а также мониторить метрики сервера (Gateway, Qdrant, Ollama, загруженные модели).
+Вся обработка, включая STT (распознавание аудио через Whisper) и TTS (синтез речи через Piper), происходит на локальном сервере.
+
+## Доступные экраны
+- **Чат** – Главный экран. Ввод текста, `Hold-to-Talk` для голоса, панель Quick Actions (температура, реле, поиск в вики).
+- **Статус (Мониторинг)** – Состояние сервисов BunkerAI Gateway, работает с автообновлением.
+- **Настройки** – Выбор IP сервера/портов (вручную или через встроенный mDNS-поиск), выбор языка и настройка TTS.
+
+## Требования для сборки
+- Node.js 22.x
+- **Java/JDK 21** (Необходим для сборки Capacitor Android платформы через Gradle)
+- Android SDK
+
+### Установка (macOS)
+```bash
+# Установка JDK 21 (Homebrew)
+brew install openjdk@21
+# Добавление в PATH
+export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
+export JAVA_HOME="/opt/homebrew/opt/openjdk@21"
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+```
+
+## Сборка и запуск
+
+```bash
+# Установка зависимостей
+npm install
+
+# Сборка web-проекта (Vite)
+npm run build
+
+# Синхронизация платформы Android (копирование web-ассетов)
+npx cap sync android
+
+# Сборка APK-файла (debug)
+cd android && ./gradlew assembleDebug
+
+# Поиск готового APK
+ls app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Проверка изменений
+
+```bash
+npm ci
+npm run lint
+npm run build
+npx cap sync android
+```
+
+## Структура проекта
+- `src/App.tsx` — Навигация и логика подключения.
+- `src/services/` — Инкапсулированная логика `api.ts`, `voice.ts`, `discovery.ts` (mDNS), `storage.ts`.
+- `src/pages/` — `ChatPage.tsx`, `StatusPage.tsx`, `SettingsPage.tsx`.
+- `android/` — Нативный Android проект (сгенерирован через Capacitor).
+
+## Связанные репозитории
+
+- Core runtime: https://github.com/karpizin/bunker-ai
+- Operator console: https://github.com/karpizin/bunker-console
+- Host operations: https://github.com/karpizin/bunker-ops

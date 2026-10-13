@@ -11,13 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      core_refs: ${{ steps.contract.outputs.core_refs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: contract
+        name: Read declared core refs
+        run: echo "core_refs=$(jq -c '.ci_core_refs' contracts/release.json)" >> "$GITHUB_OUTPUT"
+
   compatibility:
+    needs: matrix
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        core-ref: [v0.2.0, main]
+        core-ref: ${{ fromJSON(needs.matrix.outputs.core_refs) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

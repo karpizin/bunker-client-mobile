@@ -2,7 +2,24 @@ name: CI
 
 on:
   push:
+    branches: [main]
+    tags:
+      - "v*"
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  schedule:
+    - cron: "53 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')) }}
 
 permissions:
   contents: read
@@ -18,10 +35,14 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Block high-severity runtime vulnerabilities
+        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
         run: npm run audit:runtime
       - name: Block moderate build-tool vulnerabilities
+        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
         run: npm run audit:tooling
       - run: npm run release:check
       - run: npm run lint
-      - run: npm run build
-      - run: npx cap sync android
+      - if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+        run: npm run build
+      - if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+        run: npx cap sync android

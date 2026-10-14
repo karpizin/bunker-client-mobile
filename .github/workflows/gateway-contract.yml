@@ -2,10 +2,20 @@ name: Gateway contract
 
 on:
   push:
+    tags:
+      - "v*"
   pull_request:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
   schedule:
     - cron: "31 4 * * 1"
+
+concurrency:
+  group: mobile-gateway-contract-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

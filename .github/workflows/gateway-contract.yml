@@ -6,9 +6,6 @@ on:
       - "v*"
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
   workflow_dispatch:
   schedule:
     - cron: "31 4 * * 1"

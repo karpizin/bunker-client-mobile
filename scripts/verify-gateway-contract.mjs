@@ -22,14 +22,14 @@ async function waitForGateway() {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     try {
-      const health = await request('GET', '/health');
-      if (health.gateway === 'ONLINE') return;
+      const health = await request('GET', '/health/live');
+      if (health.status === 'live' && health.gateway === 'ONLINE') return;
     } catch {
       // The container may still be starting.
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error('gateway did not become ready within 30 seconds');
+  throw new Error('gateway did not become live within 30 seconds');
 }
 
 await waitForGateway();

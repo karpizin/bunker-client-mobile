@@ -134,7 +134,7 @@ export default function SettingsPage({ onSettingsChange }: SettingsPageProps) {
 
       {/* About */}
       <div style={{ textAlign: 'center', marginTop: 24, color: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}>
-        BunkerAI Mobile v0.2.1<br />
+        BunkerAI Mobile v0.2.2<br />
         Offline Fortress Mode
       </div>
     </div>

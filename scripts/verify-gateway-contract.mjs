@@ -25,7 +25,12 @@ async function waitForGateway() {
       const health = await request('GET', '/health/live');
       if (health.status === 'live' && health.gateway === 'ONLINE') return;
     } catch {
-      // The container may still be starting.
+      try {
+        const legacyHealth = await request('GET', '/health');
+        if (legacyHealth.gateway === 'ONLINE') return;
+      } catch {
+        // The container may still be starting, or this Core uses the other health contract.
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

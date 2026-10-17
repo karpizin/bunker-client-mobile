@@ -44,3 +44,13 @@ jobs:
         run: npm run build
       - if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
         run: npx cap sync android
+      - name: Set up Java for the native Android build
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the Android debug package
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug

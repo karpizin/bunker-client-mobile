@@ -1,11 +1,12 @@
 {
   "name": "@bunker/client-mobile",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "audit:runtime": "npm audit --omit=dev --audit-level=high",

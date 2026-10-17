@@ -38,6 +38,7 @@ jobs:
         if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
         run: npm run audit:tooling
       - run: npm run release:check
+      - run: npm test
       - run: npm run lint
       - if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
         run: npm run build

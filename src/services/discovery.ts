@@ -2,6 +2,7 @@
 // Attempts mDNS-style discovery first, then falls back to common local addresses.
 
 import { assertGatewayCompatibility } from './compatibility';
+import { firstAvailableHost } from './discovery-strategy';
 
 const COMMON_HOSTS = [
   'bunker.local',
@@ -62,11 +63,9 @@ export async function discoverServer(port: number = 8080): Promise<string | null
       );
     }
 
-    // Race — return first hit
-    const found = await Promise.race([
-      Promise.any(scanPromises.filter(Boolean)),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
-    ]);
+    // A failed probe resolves to null, so wait for the first actual host rather
+    // than letting the fastest failure terminate discovery.
+    const found = await firstAvailableHost(scanPromises, 5000);
 
     if (found) return found;
   }

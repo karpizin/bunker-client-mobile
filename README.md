@@ -1,88 +1,45 @@
-# BunkerAI Mobile App
+# Bunker AI Mobile
 
-This client is versioned independently from the Bunker AI gateway. The default
-API contract is documented in [`docs/CHANNEL_API.md`](docs/CHANNEL_API.md).
+![Bunker AI Mobile: an Android companion talks over private Wi-Fi to a Bunker AI node that runs inference and voice services.](docs/assets/mobile-overview.svg)
 
-Мобильное Android-приложение (Capacitor + React) для офлайн управления узлом BunkerAI.
+[Русская версия](README.ru.md) · [Connect a phone](docs/CONNECT.md) · [Build Android](docs/DEVELOPMENT.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-## Описание
-Приложение служит пультом управления для локального AI Gateway. Оно позволяет взаимодействовать с ИИ голосом и текстом, переключать устройства, а также мониторить метрики сервера (Gateway, Qdrant, Ollama, загруженные модели).
-Вся обработка, включая STT (распознавание аудио через Whisper) и TTS (синтез речи через Piper), происходит на локальном сервере.
+**An Android companion for a local Bunker AI node.** The phone is the interface; the node runs the model, keeps conversations, and handles speech. No cloud account is needed for local operation, but the phone still needs to reach the node over the network.
 
-Перед доступом к чату, истории и голосу приложение требует регистрацию или
-вход. Нативная сборка хранит отзывной session token в iOS Keychain или Android
-Keystore; browser preview использует только session storage. Каналы всегда
-загружаются заново после проверки пользователя, поэтому локальный кэш одного
-пользователя не показывается другому.
+> **Current public source: v0.2.3.** The supported gateway contract is Core **0.3.x**, with auth and channels API **v1**. Bunker AI 1.1/1.2, iOS and a distributed release APK are **not** part of this version. See the [compatibility matrix](docs/COMPATIBILITY.md) before building or installing.
 
-## Доступные экраны
-- **Чат** – Главный экран. Ввод текста, `Hold-to-Talk` для голоса, панель Quick Actions (температура, реле, поиск в вики).
-- **Статус (Мониторинг)** – Состояние сервисов BunkerAI Gateway, работает с автообновлением.
-- **Настройки** – Выбор IP сервера/портов (вручную или через встроенный mDNS-поиск), выбор языка и настройка TTS.
+## What is in the app
 
-## Требования для сборки
-- Node.js 22.x
-- **Java/JDK 21** (Необходим для сборки Capacitor Android платформы через Gradle)
-- Android SDK
+| Area | What the source includes |
+| --- | --- |
+| Chat | Text conversations, channel switching, history from the node and live events |
+| Accounts | Sign-in, server-controlled registration and session storage |
+| Connection | Local discovery and saved gateway settings |
+| Voice and status | Push-to-talk, playback and a status screen. These have [known limitations](docs/COMPATIBILITY.md#feature-status) in the public build. |
 
-### Установка (macOS)
-```bash
-# Установка JDK 21 (Homebrew)
-brew install openjdk@21
-# Добавление в PATH
-export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
-export JAVA_HOME="/opt/homebrew/opt/openjdk@21"
-export ANDROID_HOME="$HOME/Library/Android/sdk"
-```
+This repository builds the phone app only. It does not install a Bunker AI node, ship a model or maps, or turn the host computer into a Wi-Fi access point.
 
-## Сборка и запуск
+## Start here
 
-```bash
-# Установка зависимостей
-npm install
+| If you want to... | Read |
+| --- | --- |
+| Use the phone as a terminal for an existing node | [Connect a phone](docs/CONNECT.md) |
+| Compile the app or run its tests | [Build and test](docs/DEVELOPMENT.md) |
+| Understand data flow and API boundaries | [Architecture](docs/ARCHITECTURE.md) · [Channel API v1](docs/CHANNEL_API.md) |
+| Check a version or decide whether to deploy | [Compatibility and limitations](docs/COMPATIBILITY.md) |
+| Submit a change or report a security issue | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
-# Сборка web-проекта (Vite)
-npm run build
+### Build a development APK
 
-# Синхронизация платформы Android (копирование web-ассетов)
-npx cap sync android
+With Node.js 22, JDK 21 and Android SDK 36 installed:
 
-# Сборка APK-файла (debug)
-cd android && ./gradlew assembleDebug
-
-# Поиск готового APK
-ls app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Проверка изменений
-
-```bash
+```sh
 npm ci
-npm run lint
 npm run build
-npm run audit:runtime
-npm run audit:tooling
 npx cap sync android
+(cd android && ./gradlew assembleDebug)
 ```
 
-The audit policy and current build-only exceptions are documented in
-[`docs/DEPENDENCY_SECURITY.md`](docs/DEPENDENCY_SECURITY.md).
+The local output is `android/app/build/outputs/apk/debug/app-debug.apk`. It is a **debug build**, not a distribution release. See [setup and verification](docs/DEVELOPMENT.md) for details.
 
-The supported core range and API versions are declared in
-[`contracts/release.json`](contracts/release.json). This repository runs the
-build, unit tests and security checks without access to private Core source.
-The gateway compatibility matrix runs separately in private Core CI against
-an isolated gateway with disposable credentials. The local contract utility
-is for development fixtures, not for a deployed gateway.
-
-## Структура проекта
-- `src/App.tsx` — Навигация и логика подключения.
-- `src/services/` — Инкапсулированная логика `api.ts`, `voice.ts`, `discovery.ts` (mDNS), `storage.ts`.
-- `src/pages/` — `ChatPage.tsx`, `StatusPage.tsx`, `SettingsPage.tsx`.
-- `android/` — Нативный Android проект (сгенерирован через Capacitor).
-
-## Связанные репозитории
-
-- Core runtime: https://github.com/karpizin/bunker-ai
-- Operator console: https://github.com/karpizin/bunker-console
-- Host operations: https://github.com/karpizin/bunker-ops
+The source is publicly readable. A project license has not been published in this repository.

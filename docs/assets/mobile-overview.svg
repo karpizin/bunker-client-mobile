@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="360" viewBox="0 0 1120 360" role="img" aria-labelledby="title desc">
+  <title id="title">Bunker AI Mobile</title>
+  <desc id="desc">Topology illustration, not a screenshot. A phone is connected to a Bunker AI node over a private local network.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#0d242a"/>
+      <stop offset="1" stop-color="#0f3938"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0v28" fill="none" stroke="#67928a" stroke-opacity=".20"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1120" height="360" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1120" height="360" fill="url(#back)"/>
+    <rect x="555" width="565" height="360" fill="url(#grid)"/>
+    <path d="M580 0v360M596 0v360" stroke="#72b7a8" stroke-opacity=".22"/>
+    <path d="M16 52V16h36m1016 0h36v36m0 256v36h-36M16 308v36h36" fill="none" stroke="#73a299" stroke-opacity=".55"/>
+    <path d="M676 71h267l80 80v120H676z" fill="none" stroke="#72b7a8" stroke-opacity=".26"/>
+    <path d="M642 242h377M969 28v78m0 165v55" fill="none" stroke="#72b7a8" stroke-opacity=".27" stroke-dasharray="4 6"/>
+    <g font-family="ui-monospace, monospace" font-size="14" letter-spacing="3">
+      <text x="70" y="74" fill="#94d3c4">BUNKER AI / COMPANION</text>
+      <text x="70" y="305" fill="#f3ca7c">ANDROID CLIENT</text>
+      <text x="837" y="165" text-anchor="middle" fill="#f3ca7c" font-size="11" letter-spacing="1.4">LOCAL WI-FI</text>
+      <text x="724" y="304" text-anchor="middle" fill="#bce2d8" font-size="12" letter-spacing="1.6">PHONE</text>
+      <text x="978" y="304" text-anchor="middle" fill="#bce2d8" font-size="12" letter-spacing="1.6">BUNKER NODE</text>
+    </g>
+    <g font-family="ui-sans-serif, sans-serif">
+      <text x="66" y="165" fill="#f4f7e9" font-size="86" font-weight="750" letter-spacing="-4">Bunker AI</text>
+      <text x="68" y="243" fill="#f4f7e9" font-size="78" font-weight="750" letter-spacing="-3">Mobile</text>
+    </g>
+    <path d="M773 187h140" stroke="#f3ca7c" stroke-width="2" stroke-dasharray="5 5"/>
+    <circle cx="783" cy="187" r="4" fill="#f3ca7c"/><circle cx="904" cy="187" r="4" fill="#f3ca7c"/>
+    <rect x="676" y="88" width="96" height="193" rx="20" fill="#102b2c" stroke="#a6dbcc" stroke-width="2"/>
+    <rect x="685" y="105" width="78" height="158" rx="11" fill="#183e3b"/>
+    <path d="M711 97h26m-27 175h28" stroke="#a6dbcc" stroke-width="2" stroke-linecap="round"/>
+    <path d="M700 128h34v19h-27l-7 7zm48 45h-29v18h22l7 7zm-48 38h37v13h-30l-7 6z" fill="none" stroke="#a6dbcc" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="915" y="123" width="125" height="122" rx="12" fill="#102b2c" stroke="#a6dbcc" stroke-width="2"/>
+    <path d="M928 159h99m-99 31h99m-99 31h99" stroke="#82ac9e" stroke-width="1.5"/>
+    <circle cx="1006" cy="145" r="3" fill="#f3ca7c"/><circle cx="1017" cy="145" r="3" fill="#a6dbcc"/>
+    <circle cx="1006" cy="175" r="3" fill="#a6dbcc"/><circle cx="1017" cy="175" r="3" fill="#a6dbcc"/>
+    <circle cx="1006" cy="207" r="3" fill="#a6dbcc"/><circle cx="1017" cy="207" r="3" fill="#a6dbcc"/>
+    <path d="M938 145h16m-16 30h16m-16 32h16" stroke="#6b9689" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

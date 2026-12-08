@@ -1,5 +1,7 @@
 # Bunker AI Channel API Specification (v1)
 
+[Documentation home](../README.md) · [Mobile compatibility](COMPATIBILITY.md)
+
 This document defines the versioned multi-channel API shared by Bunker Console,
 Bunker Mobile and compatible local clients. The gateway owns transport and
 channel persistence; the configured agent runtime processes each message.
@@ -8,7 +10,7 @@ channel persistence; the configured agent runtime processes each message.
 available to every authenticated client. The default hybrid mode can use
 bounded relevant same-user context; `channel_local` remains strictly isolated.
 
-**Canonical core contract:** [`CHANNEL_API_SPEC.md`](https://github.com/karpizin/bunker-ai/blob/main/docs/foundation/CHANNEL_API_SPEC.md). Related runtime contracts remain in the core repository.
+This is the gateway API contract, not a claim that every endpoint has a screen in the mobile app. The canonical Core specification and related runtime contracts live in the private Core repository.
 
 ---
 

@@ -29,9 +29,11 @@ This repository builds the phone app only. It does not install a Bunker AI node,
 | Check a version or decide whether to deploy | [Compatibility and limitations](docs/COMPATIBILITY.md) |
 | Submit a change or report a security issue | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
-### Build a development APK
+### Android debug APK
 
-With Node.js 22, JDK 21 and Android SDK 36 installed:
+Download `bunker-client-mobile-android-debug-<commit>` from **Artifacts** in a successful [CI run](https://github.com/karpizin/bunker-client-mobile/actions/workflows/ci.yml?query=branch%3Adevelop+event%3Apush) on `develop`. The archive contains `app-debug.apk`; sign in to GitHub to download it.
+
+To build it locally with Node.js 22, JDK 21 and Android SDK 36 installed:
 
 ```sh
 npm ci

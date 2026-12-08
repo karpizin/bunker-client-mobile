@@ -22,6 +22,10 @@ node --version
 
 ## Android APK
 
+Open a successful [CI run on develop](https://github.com/karpizin/bunker-client-mobile/actions/workflows/ci.yml?query=branch%3Adevelop+event%3Apush), sign in to GitHub, and download `bunker-client-mobile-android-debug-<commit>` under **Artifacts**. Unzip it to get `app-debug.apk`. The artifact is kept for 30 days and is not a GitHub Release asset.
+
+To build the same debug variant locally:
+
 ```sh
 npm ci
 npm run build
@@ -29,7 +33,7 @@ npx cap sync android
 (cd android && ./gradlew assembleDebug)
 ```
 
-The output is `android/app/build/outputs/apk/debug/app-debug.apk`. Install it only on a test device you control. The debug signature is for local testing; it is not a Play Store or release signature. This repository does not distribute an APK.
+The local output is `android/app/build/outputs/apk/debug/app-debug.apk`. Install debug builds only on a test device you control. The debug signature is not a Play Store or release signature and can differ across CI runs or local machines. Android may reject an update over an app signed with another key; use a clean test device or emulator rather than removing an app with data you need.
 
 Run `npx cap sync android` after rebuilding the web assets and before rebuilding Android; Gradle packages the assets that have already been synced.
 
@@ -51,7 +55,7 @@ npm run audit:tooling
 | Check | Evidence |
 | --- | --- |
 | Public pull request CI | Version metadata, unit tests, lint, web build, dependency audits and Capacitor sync |
-| Scheduled or manually triggered Android job | Builds a debug APK with JDK 21; does not install the APK on a phone |
+| Code pushes to `develop` or `main`, version tags, scheduled and manual CI runs | Build with JDK 21 and upload the debug APK. No installation on a phone. |
 | Public security workflow | Secret and dependency scans, static security analysis, and the main-branch promotion rule |
 | Private Core CI | Gateway contract against real isolated Core fixtures. It does not require a Core deploy key in the public mobile repository. |
 

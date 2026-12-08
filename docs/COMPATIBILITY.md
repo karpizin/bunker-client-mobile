@@ -10,7 +10,7 @@ The mobile app, Bunker AI bundles and Core have independent version numbers. The
 | Bunker AI 1.1 | Contract tested against its Core 0.4.12 source. Connection to a clean installed bundle on an Android phone has not been qualified. |
 | Bunker AI 1.2 | Contract tested against the Core development baseline. The final 1.2 bundle still needs its own verification. |
 | iPhone or iPad | No iOS project or distributable build in this repository. |
-| Store or signed release APK | Not currently distributed. Local debug builds are available from source. |
+| Store or signed release APK | Not currently distributed. [Debug APKs](DEVELOPMENT.md#android-apk) are available from CI and can also be built locally. |
 
 The machine-readable source of truth is [contracts/release.json](../contracts/release.json). The [client compatibility check](../src/services/compatibility.ts) also validates the component name and API versions, not just the version string.
 

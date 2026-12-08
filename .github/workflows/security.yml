@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   security:
-    uses: karpizin/bunker-ai/.github/workflows/security-baseline.yml@main
+    uses: karpizin/bunker-ci/.github/workflows/security-baseline.yml@6ca0a765c3adefc950f838597f06717af5a6bad8

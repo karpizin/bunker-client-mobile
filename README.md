@@ -69,8 +69,11 @@ The audit policy and current build-only exceptions are documented in
 [`docs/DEPENDENCY_SECURITY.md`](docs/DEPENDENCY_SECURITY.md).
 
 The supported core range and API versions are declared in
-[`contracts/release.json`](contracts/release.json). CI verifies the client
-against the declared core `0.3.x` line using a real gateway image.
+[`contracts/release.json`](contracts/release.json). This repository runs the
+build, unit tests and security checks without access to private Core source.
+The gateway compatibility matrix runs separately in private Core CI against
+an isolated gateway with disposable credentials. The local contract utility
+is for development fixtures, not for a deployed gateway.
 
 ## Структура проекта
 - `src/App.tsx` — Навигация и логика подключения.

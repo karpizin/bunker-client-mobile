@@ -1,32 +1,29 @@
-export const MINIMUM_CORE_VERSION = '0.3.0';
+export const CORE_VERSION_RANGE = '>=0.3.0 <0.5.0';
 export const SUPPORTED_CHANNEL_API = 'v1';
 export const SUPPORTED_AUTH_API = 'v1';
 
-type GatewayRelease = {
+export type GatewayRelease = {
   schema_version?: string;
   component?: string;
   version?: string;
+  commit?: string;
   apis?: Record<string, string>;
 };
 
-let cachedRelease: { baseUrl: string; checkedAt: number } | null = null;
-
 function supportsCoreVersion(version: string): boolean {
-  if (version === 'dev') return true;
   const match = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version);
   if (!match) return false;
   const major = Number(match[1]);
   const minor = Number(match[2]);
-  return major === 0 && minor === 3;
+  return major === 0 && (minor === 3 || minor === 4);
 }
 
-export async function assertGatewayCompatibility(baseUrl: string): Promise<void> {
-  if (cachedRelease?.baseUrl === baseUrl && Date.now() - cachedRelease.checkedAt < 60_000) {
-    return;
-  }
-
-  const response = await fetch(`${baseUrl}/version`, {
+export async function assertGatewayCompatibility(
+  baseUrl: string, request: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): Promise<GatewayRelease> {
+  const response = await request(`${baseUrl}/version`, {
     cache: 'no-store',
+    redirect: 'error',
     signal: AbortSignal.timeout(3000),
   });
   if (!response.ok) {
@@ -41,8 +38,28 @@ export async function assertGatewayCompatibility(baseUrl: string): Promise<void>
     !supportsCoreVersion(release.version || '')
   ) {
     throw new Error(
-      `Unsupported gateway ${release.version || 'unknown'}; mobile requires core >=${MINIMUM_CORE_VERSION} <0.4.0 with channel/auth API v1`,
+      `Unsupported gateway ${release.version || 'unknown'}; mobile requires core ${CORE_VERSION_RANGE} with channel/auth API v1`,
     );
   }
-  cachedRelease = { baseUrl, checkedAt: Date.now() };
+  return release;
+}
+
+export async function probeGateway(
+  baseUrl: string, request: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): Promise<GatewayRelease> {
+  const release = await assertGatewayCompatibility(baseUrl, request);
+  const check = (path: string) => request(`${baseUrl}${path}`, {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(3000),
+  });
+  const live = await check('/health/live');
+  if (live.status === 404 || live.status === 405) {
+    const legacy = await check('/health');
+    if (legacy.ok && (await legacy.json())?.gateway === 'ONLINE') return release;
+  } else if (live.ok) {
+    const body = await live.json();
+    if (body?.status === 'live' && body?.gateway === 'ONLINE') return release;
+  }
+  throw new Error('Узел отвечает, но шлюз Bunker AI ещё не запущен.');
 }

@@ -1,12 +1,13 @@
 // BunkerAI Mobile — Gateway API service
 import type { Channel, ChatMessage, SystemStatus } from '../types';
-import { assertGatewayCompatibility } from './compatibility';
+import { fetchGatewayMetadata } from './gateway-metadata';
 
 let baseUrl = '';
 let authToken = '';
 
-export function setGatewayBase(host: string, port: number) {
-  baseUrl = `http://${host}:${port}`;
+export function setGatewayBase(origin: string) {
+  if (baseUrl !== origin) authToken = '';
+  baseUrl = origin;
 }
 
 export function getGatewayBase(): string {
@@ -28,27 +29,30 @@ interface OpenClawEvent {
 	message_id?: string;
 	type?: string;
 	text?: string;
-	message?: string;
 	ts?: string;
 }
 
 export function subscribeChannelEvents(channelId: string, onMessage: (message: ChatMessage) => void): () => void {
 	const controller = new AbortController();
+	const path = `${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/stream`;
+	const headers = authenticatedHeaders({ Accept: 'text/event-stream' });
 	void (async () => {
 		let cursor = '';
 		while (!controller.signal.aborted) {
 			try {
 				const qp = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-				const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/stream${qp}`, {
-					headers: authenticatedHeaders({ Accept: 'text/event-stream' }),
+				const response = await fetch(`${path}${qp}`, {
+					headers,
+					redirect: 'error',
 					signal: controller.signal,
 					cache: 'no-store',
 				});
+				if (response.status === 401 || response.status === 403) return;
 				if (!response.ok || !response.body) throw new Error(`Channel stream failed: ${response.status}`);
 				await consumeSSE(response.body, (data, id) => {
 					if (id) cursor = id;
 					const event = JSON.parse(data) as OpenClawEvent;
-			if (!event.text?.trim()) return;
+			if (controller.signal.aborted || !event.text?.trim()) return;
 			const sender = event.type?.startsWith('user_')
 				? 'user'
 				: event.type === 'assistant_message'
@@ -72,29 +76,15 @@ export function subscribeChannelEvents(channelId: string, onMessage: (message: C
 	return () => controller.abort();
 }
 
-function extractAssistantMessage(events: OpenClawEvent[]): string | null {
-  for (const event of events) {
-    if (event.type === 'assistant_message' && typeof event.text === 'string' && event.text.trim()) {
-      return event.text;
-    }
-    if (typeof event.message === 'string' && event.message.trim()) {
-      return event.message;
-    }
-    if (typeof event.text === 'string' && event.text.trim()) {
-      return event.text;
-    }
-  }
-  return null;
-}
-
-async function pollChannelEvents(channelId: string, initialCursor: string | null): Promise<string | null> {
+async function pollChannelEvents(path: string, headers: Headers, initialCursor: string | null): Promise<string | null> {
 	let cursor = initialCursor;
 	const deadline = Date.now() + 120000;
 
   while (Date.now() < deadline) {
     const qp = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-    const res = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/events${qp}`, {
-		headers: authenticatedHeaders(),
+    const res = await fetch(`${path}/events${qp}`, {
+      headers,
+      redirect: 'error',
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
@@ -105,8 +95,10 @@ async function pollChannelEvents(channelId: string, initialCursor: string | null
 
     const data = await res.json();
     const events = Array.isArray(data.events) ? (data.events as OpenClawEvent[]) : [];
-    const msg = extractAssistantMessage(events);
-    if (msg) return msg;
+    for (const event of events) {
+      if (event.type === 'assistant_message' && event.text?.trim()) return event.text;
+      if (event.type === 'system_error') throw new Error(event.text || 'Узел не смог обработать сообщение.');
+    }
 
     cursor = typeof data.next_cursor === 'string' ? data.next_cursor : cursor;
     await new Promise((resolve) => setTimeout(resolve, 600));
@@ -115,18 +107,21 @@ async function pollChannelEvents(channelId: string, initialCursor: string | null
   return null;
 }
 
-function streamChannelEvents(channelId: string, cursor: string | null): Promise<string | null> {
+function streamChannelEvents(path: string, headers: Headers, cursor: string | null): Promise<string | null> {
 	return new Promise((resolve) => {
 		const qp = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
 		const controller = new AbortController();
-		const timeout = window.setTimeout(() => controller.abort(), 120000);
 		const finish = (value: string | null) => {
 			window.clearTimeout(timeout);
 			controller.abort();
 			resolve(value);
 		};
-		void fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/stream${qp}`, {
-			headers: authenticatedHeaders({ Accept: 'text/event-stream' }),
+		const timeout = window.setTimeout(() => finish(null), 120000);
+		const streamHeaders = new Headers(headers);
+		streamHeaders.set('Accept', 'text/event-stream');
+		void fetch(`${path}/stream${qp}`, {
+			headers: streamHeaders,
+			redirect: 'error',
 			signal: controller.signal,
 			cache: 'no-store',
 		}).then(async (response) => {
@@ -139,6 +134,7 @@ function streamChannelEvents(channelId: string, cursor: string | null): Promise<
 					finish(null);
 				}
 			}, controller.signal);
+			finish(null);
 		}).catch(() => finish(null));
 	});
 }
@@ -195,8 +191,9 @@ export async function fetchChannels(): Promise<Channel[]> {
 }
 
 export async function fetchChannelWorkspace(): Promise<{ channels: Channel[]; activeChannelId: string }> {
-	await assertGatewayCompatibility(baseUrl);
-	const response = await fetch(`${baseUrl}/v1/channels`, { headers: authenticatedHeaders(), cache: 'no-store' });
+	const response = await fetch(`${baseUrl}/v1/channels`, {
+		headers: authenticatedHeaders(), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000),
+	});
 	if (!response.ok) throw new Error(`Channel list failed: ${response.status}`);
 	const payload = (await response.json()) as { channels?: GatewayChannel[]; active_channel_id?: string };
 	return {
@@ -206,18 +203,18 @@ export async function fetchChannelWorkspace(): Promise<{ channels: Channel[]; ac
 }
 
 export async function activateChannel(channelId: string): Promise<void> {
-	await assertGatewayCompatibility(baseUrl);
 	const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/active`, {
 		method: 'PUT',
+		redirect: 'error',
 		headers: authenticatedHeaders(),
 	});
 	if (!response.ok) throw new Error(`Channel activation failed: ${response.status}`);
 }
 
 export async function createChannel(title: string, continueFromChannelId?: string): Promise<Channel> {
-	await assertGatewayCompatibility(baseUrl);
 	const response = await fetch(`${baseUrl}/v1/channels`, {
 		method: 'POST',
+		redirect: 'error',
 		headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
 		body: JSON.stringify({
 			title,
@@ -237,77 +234,44 @@ export async function createChannel(title: string, continueFromChannelId?: strin
 }
 
 export async function fetchChannelMessages(channelId: string): Promise<ChatMessage[]> {
-	await assertGatewayCompatibility(baseUrl);
-	const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, { headers: authenticatedHeaders(), cache: 'no-store' });
+	const response = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, {
+		headers: authenticatedHeaders(), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000),
+	});
 	if (!response.ok) throw new Error(`Channel history failed: ${response.status}`);
 	const payload = (await response.json()) as { messages?: ChatMessage[] };
 	return payload.messages || [];
 }
 
 export async function fetchStatus(): Promise<SystemStatus> {
-  const res = await fetch(`${baseUrl}/api/status`, { headers: authenticatedHeaders(), cache: 'no-store' });
-  if (!res.ok) throw new Error(`Status failed: ${res.status}`);
-  return res.json();
-}
-
-export async function checkHealth(): Promise<boolean> {
-  try {
-    await assertGatewayCompatibility(baseUrl);
-    const res = await fetch(`${baseUrl}/health`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(3000),
-    });
-    return res.ok;
-  } catch {
-    return false;
+  const origin = baseUrl;
+  const options = { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000) } as const;
+  let response = await fetchGatewayMetadata(`${origin}/health/ready`, options);
+  if (response.status === 404 || response.status === 405) {
+    response = await fetchGatewayMetadata(`${origin}/health`, options);
   }
+  if (!response.ok && response.status !== 503) throw new Error(`Status failed: ${response.status}`);
+  return await response.json() as SystemStatus;
 }
 
 export async function sendChat(message: string, channelId: string): Promise<string> {
-  await assertGatewayCompatibility(baseUrl);
-  // Preferred flow: versioned channel API with topic-based context isolation.
-  try {
-    const openClawRes = await fetch(`${baseUrl}/v1/channels/${encodeURIComponent(channelId)}/messages`, {
-      method: 'POST',
-      headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        message_id: `m-${Date.now()}`,
-        role: 'user',
-        text: message,
-        client_ts: new Date().toISOString(),
-      }),
-    });
-
-    if (openClawRes.ok) {
-      const data = await openClawRes.json();
-      // Adapter can return immediate response in bootstrap mode.
-      if (typeof data.assistant_message === 'string' && data.assistant_message.trim()) {
-        return data.assistant_message;
-      }
-      if (typeof data.response === 'string' && data.response.trim()) {
-        return data.response;
-      }
-
-			// Realtime is primary; polling remains a compatibility fallback.
-			const eventCursor = typeof data.event_cursor === 'string' ? data.event_cursor : null;
-			const streamedResponse = await streamChannelEvents(channelId, eventCursor);
-			if (streamedResponse) return streamedResponse;
-			const polledResponse = await pollChannelEvents(channelId, eventCursor);
-      if (polledResponse) return polledResponse;
-
-      return 'Сообщение доставлено в OpenClaw канал. Ответ еще не получен.';
-    }
-  } catch {
-    // Fallback to legacy Bunker path below.
-  }
-
-  // Backward-compatible fallback: direct Bunker chat endpoint.
-  const res = await fetch(`${baseUrl}/api/chat`, {
+  const path = `${baseUrl}/v1/channels/${encodeURIComponent(channelId)}`;
+  const headers = authenticatedHeaders();
+  const messageHeaders = new Headers(headers);
+  messageHeaders.set('Content-Type', 'application/json');
+  const res = await fetch(`${path}/messages`, {
     method: 'POST',
-    headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ message }),
+    redirect: 'error',
+    headers: messageHeaders,
+    body: JSON.stringify({ message_id: crypto.randomUUID(), role: 'user', text: message }),
   });
+  if (!res.ok) throw new Error(`Сообщение не принято (HTTP ${res.status}).`);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `Chat failed: ${res.status}`);
-  return data.response || 'Пустой ответ от gateway.';
+  if (typeof data.assistant_message === 'string' && data.assistant_message.trim()) return data.assistant_message;
+  if (typeof data.response === 'string' && data.response.trim()) return data.response;
+
+  // A lost response must not cause a second submit through a different API.
+  const cursor = typeof data.event_cursor === 'string' ? data.event_cursor : null;
+  const answer = await streamChannelEvents(path, headers, cursor) ?? await pollChannelEvents(path, headers, cursor);
+  if (!answer) throw new Error('Сообщение принято, но ответ пока не получен. Проверьте историю канала.');
+  return answer;
 }

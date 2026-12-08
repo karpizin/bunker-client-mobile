@@ -8,6 +8,6 @@ Include the affected client and Core versions, a short explanation of the impact
 
 ## Deployment boundary
 
-The public client **0.2.3** is a development client for a compatible node on a trusted, isolated LAN. It connects to the gateway over HTTP. Secure token storage on the phone does not protect traffic in transit. Do not use this build with production credentials or expose the gateway on the Internet. Do not disable certificate checks, enable mixed content, or turn off Android or firewall protections to make a connection work.
+The **0.2.4 development candidate** requires HTTPS for LAN connections and binds a stored session to its gateway address. HTTP is allowed only on the development loopback endpoints, not on the LAN. Do not expose the gateway on the Internet, bypass certificate checks, or weaken Android or firewall protections to make a connection work. Earlier 0.2.3 builds do not provide the same transport guarantees.
 
 Build and dependency checks are described in the [dependency security policy](docs/DEPENDENCY_SECURITY.md). The mobile repository uses public CI without a deploy key for the private Core repository.

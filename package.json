@@ -1,7 +1,7 @@
 {
   "name": "@bunker/client-mobile",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,7 @@
     "audit:runtime": "npm audit --omit=dev --audit-level=high",
     "audit:tooling": "npm audit --audit-level=moderate",
     "release:check": "node scripts/verify-release-metadata.mjs",
-    "contract:gateway": "node scripts/verify-gateway-contract.mjs"
+    "contract:gateway": "node --experimental-strip-types scripts/verify-gateway-contract.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",

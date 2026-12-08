@@ -6,7 +6,7 @@
 
 **An Android companion for a local Bunker AI node.** The phone is the interface; the node runs the model, keeps conversations, and handles speech. No cloud account is needed for local operation, but the phone still needs to reach the node over the network.
 
-> **Current public source: v0.2.3.** The supported gateway contract is Core **0.3.x**, with auth and channels API **v1**. Bunker AI 1.1/1.2, iOS and a distributed release APK are **not** part of this version. See the [compatibility matrix](docs/COMPATIBILITY.md) before building or installing.
+> **Android development candidate: v0.2.4.** It targets Core **0.3.x and 0.4.x**, with auth and channels API **v1**. The Bunker AI 1.1 Core and the 1.2 development baseline have passed contract testing; a final device test against the installed bundles is still separate. This branch does not distribute a release APK or an iOS build. See [compatibility](docs/COMPATIBILITY.md).
 
 ## What is in the app
 
@@ -14,8 +14,8 @@
 | --- | --- |
 | Chat | Text conversations, channel switching, history from the node and live events |
 | Accounts | Sign-in, server-controlled registration and session storage |
-| Connection | Local discovery and saved gateway settings |
-| Voice and status | Push-to-talk, playback and a status screen. These have [known limitations](docs/COMPATIBILITY.md#feature-status) in the public build. |
+| Connection | Local HTTPS, manual address entry before sign-in and saved gateway settings |
+| Voice and status | Push-to-talk, playback and gateway readiness. These still need [device and bundle verification](docs/COMPATIBILITY.md#feature-status). |
 
 This repository builds the phone app only. It does not install a Bunker AI node, ship a model or maps, or turn the host computer into a Wi-Fi access point.
 

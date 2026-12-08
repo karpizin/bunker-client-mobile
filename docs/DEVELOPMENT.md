@@ -55,4 +55,4 @@ npm run audit:tooling
 | Public security workflow | Secret and dependency scans, static security analysis, and the main-branch promotion rule |
 | Private Core CI | Gateway contract against real isolated Core fixtures. It does not require a Core deploy key in the public mobile repository. |
 
-`npm run contract:gateway -- http://127.0.0.1:8080` is a **legacy local fixture test**. It creates test users and changes channels. Point it only at a disposable Core 0.3.x instance with empty test state, never an installed or production node. Newer Core compatibility is checked in the private Core suite; passing that suite does not by itself change the public app's [supported versions](COMPATIBILITY.md).
+`npm run contract:gateway -- http://127.0.0.1:8080` is a **local fixture test**. It creates a test user and changes channels. Point it only at a disposable Core with empty state, never an installed or production node. If the fixture requires a first-owner code, pass its disposable value via `MOBILE_CONTRACT_BOOTSTRAP_TOKEN` in the test process environment. Never use a production setup code.

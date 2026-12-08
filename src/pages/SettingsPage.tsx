@@ -5,9 +5,10 @@ import { loadSettings, saveSettings } from '../services/storage';
 
 interface SettingsPageProps {
   onSettingsChange: (settings: AppSettings) => void;
+  onChangeGateway: () => void;
 }
 
-export default function SettingsPage({ onSettingsChange }: SettingsPageProps) {
+export default function SettingsPage({ onSettingsChange, onChangeGateway }: SettingsPageProps) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState(false);
 
@@ -39,54 +40,7 @@ export default function SettingsPage({ onSettingsChange }: SettingsPageProps) {
           ПОДКЛЮЧЕНИЕ К СЕРВЕРУ
         </div>
 
-        <div style={{ marginBottom: 12 }}>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
-            Адрес сервера
-          </label>
-          <input
-            className="input"
-            type="text"
-            placeholder="bunker.local или 192.168.1.x"
-            value={settings.serverHost}
-            onChange={(e) => update({ serverHost: e.target.value })}
-          />
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-          <div>
-            <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
-              Gateway
-            </label>
-            <input
-              className="input"
-              type="number"
-              value={settings.gatewayPort}
-              onChange={(e) => update({ gatewayPort: parseInt(e.target.value) || 8080 })}
-            />
-          </div>
-          <div>
-            <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
-              Whisper
-            </label>
-            <input
-              className="input"
-              type="number"
-              value={settings.whisperPort}
-              onChange={(e) => update({ whisperPort: parseInt(e.target.value) || 8082 })}
-            />
-          </div>
-          <div>
-            <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
-              Piper
-            </label>
-            <input
-              className="input"
-              type="number"
-              value={settings.piperPort}
-              onChange={(e) => update({ piperPort: parseInt(e.target.value) || 8083 })}
-            />
-          </div>
-        </div>
+        <button type="button" className="btn btn-ghost" onClick={onChangeGateway}>Другой адрес узла</button>
       </div>
 
       {/* Voice & Language */}

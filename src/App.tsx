@@ -1,18 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ConnectionStatus, AppSettings, Channel, ChatMessage } from './types';
 import { DEFAULT_SETTINGS } from './types';
-import { loadSettings } from './services/storage';
-import { discoverServer } from './services/discovery';
+import { loadSettings, saveSettings } from './services/storage';
+import { gatewayOrigin } from './services/gateway-origin';
+import { probeGateway } from './services/compatibility';
+import { fetchGatewayMetadata } from './services/gateway-metadata';
+import type { AuthBootstrap } from './services/auth-contract';
 import {
   setGatewayBase,
   activateChannel,
-  checkHealth,
   createChannel,
   fetchChannelMessages,
   fetchChannelWorkspace,
   setAuthToken,
 } from './services/api';
-import { setVoiceEndpoints } from './services/voice';
 import {
   clearSessionToken,
   fetchAuthBootstrap,
@@ -23,6 +24,7 @@ import {
 } from './services/auth';
 import ChatPage from './pages/ChatPage';
 import AuthPage from './pages/AuthPage';
+import ConnectPage from './pages/ConnectPage';
 import StatusPage from './pages/StatusPage';
 import SettingsPage from './pages/SettingsPage';
 import './styles/global.css';
@@ -40,66 +42,77 @@ export default function App() {
   const [activeChannelId, setActiveChannelId] = useState('general');
   const [messagesByChannel, setMessagesByChannel] = useState<Record<string, ChatMessage[]>>({});
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [bootstrapRequired, setBootstrapRequired] = useState(false);
+  const [bootstrap, setBootstrap] = useState<AuthBootstrap | null>(null);
+  const [connectionError, setConnectionError] = useState('');
+  const attempt = useRef(0);
 
   const connectToServer = useCallback(
-    async (host: string, s: AppSettings) => {
-      setGatewayBase(host, s.gatewayPort);
-      setVoiceEndpoints(host, s.gatewayPort);
-
-      const alive = await checkHealth();
-      if (alive) {
-        setConnectionStatus('connected');
-        setServerHost(host);
-        let currentUser: AuthUser | null = null;
-        try {
-          const bootstrap = await fetchAuthBootstrap();
-          setBootstrapRequired(bootstrap.bootstrap_required);
-          const token = await loadSessionToken();
-          setAuthToken(token);
-          currentUser = await fetchCurrentUser(token);
-          if (!currentUser && token) await clearSessionToken();
-        } catch {
-          // The stored token is missing, expired or no longer valid.
+    async (address: string, options: { quiet?: boolean; persist?: AppSettings } = {}) => {
+      const id = ++attempt.current;
+      const active = () => id === attempt.current;
+      setConnectionStatus('searching');
+      setConnectionError('');
+      setBootstrap(null);
+      setAuthUser(null);
+      setChannels([]);
+      setMessagesByChannel({});
+      setActiveChannelId('');
+      setGatewayBase('');
+      try {
+        const origin = gatewayOrigin(address);
+        await probeGateway(origin, fetchGatewayMetadata);
+        const policy = await fetchAuthBootstrap(origin);
+        const token = await loadSessionToken(origin);
+        const currentUser = await fetchCurrentUser(origin, token);
+        if (!active()) return;
+        if (!currentUser && token) await clearSessionToken(origin);
+        if (!active()) return;
+        setGatewayBase(origin);
+        if (currentUser) setAuthToken(token);
+        setServerHost(origin);
+        setBootstrap(policy);
+        if (options.persist) {
+          const next = { ...options.persist, serverHost: origin };
+          setSettings(next);
+          void saveSettings(next).catch(() => {});
         }
         if (!currentUser) {
-          setAuthUser(null);
-          setAuthReady(true);
+          setConnectionStatus('connected');
           return;
         }
         try {
           const workspace = await fetchChannelWorkspace();
-          const remoteChannels = workspace.channels;
-          if (remoteChannels.length > 0) {
-            setChannels(remoteChannels);
-            const histories = await Promise.all(
-              remoteChannels.map(async (channel) => [channel.id, await fetchChannelMessages(channel.id)] as const)
-            );
-            const remoteMessages = Object.fromEntries(histories);
-            setMessagesByChannel(remoteMessages);
-            const activeChannelId = remoteChannels.some((channel) => channel.id === workspace.activeChannelId)
-              ? workspace.activeChannelId
-              : remoteChannels[0].id;
-            setActiveChannelId(activeChannelId);
+          if (!active()) return;
+          const selected = workspace.channels.find((channel) => channel.id === workspace.activeChannelId)
+            ?? workspace.channels[0];
+          setChannels(workspace.channels);
+          setActiveChannelId(selected?.id ?? '');
+          if (selected) {
+            const messages = await fetchChannelMessages(selected.id);
+            if (active()) setMessagesByChannel({ [selected.id]: messages });
           }
         } catch {
-          setChannels([]);
-          setMessagesByChannel({});
-          setActiveChannelId('');
+          // Never display a previous user's history after a failed load.
         } finally {
-          setAuthUser(currentUser);
-          setAuthReady(true);
+          if (active()) {
+            setAuthUser(currentUser);
+            setConnectionStatus('connected');
+          }
         }
-      } else {
-        setConnectionStatus('offline');
-        setAuthReady(true);
+      } catch (error) {
+        if (active()) {
+          setConnectionStatus('offline');
+          if (!options.quiet) {
+            setConnectionError(error instanceof TypeError
+              ? 'Не удалось связаться с узлом. Проверьте адрес, Wi-Fi и доверие к HTTPS-сертификату.'
+              : error instanceof Error ? error.message : 'Не удалось подключиться к узлу.');
+          }
+        }
       }
     },
     []
   );
 
-  // On startup: load settings, then discover or connect
   useEffect(() => {
     let cancelled = false;
 
@@ -107,71 +120,60 @@ export default function App() {
       const loaded = await loadSettings();
       if (cancelled) return;
       setSettings(loaded);
-      setAuthToken(await loadSessionToken());
-
-      // If user set a manual host, try that first
       if (loaded.serverHost) {
-        setConnectionStatus('searching');
-        await connectToServer(loaded.serverHost, loaded);
-        return;
-      }
-
-      // Otherwise, run auto-discovery
-      setConnectionStatus('searching');
-      const found = await discoverServer(loaded.gatewayPort);
-      if (cancelled) return;
-
-      if (found) {
-        await connectToServer(found, loaded);
+        const configured = gatewayOrigin(loaded.serverHost, loaded.gatewayPort);
+        await connectToServer(configured);
       } else {
-        setConnectionStatus('offline');
+        await connectToServer('https://bunker.local', { quiet: true });
       }
     }
 
-    void init();
+    void init().catch((error: unknown) => {
+      if (!cancelled) {
+        setConnectionStatus('offline');
+        setConnectionError(error instanceof Error ? error.message : 'Проверьте адрес узла.');
+      }
+    });
     return () => {
       cancelled = true;
+      attempt.current += 1;
     };
   }, [connectToServer]);
 
-  // Reconnect loop when offline
-  useEffect(() => {
-    if (connectionStatus !== 'offline' || !serverHost) return;
-
-    const timer = setInterval(async () => {
-      const alive = await checkHealth();
-      if (alive) setConnectionStatus('connected');
-    }, 10000);
-
-    return () => clearInterval(timer);
-  }, [connectionStatus, serverHost]);
-
   function handleSettingsChange(newSettings: AppSettings) {
     setSettings(newSettings);
-    if (newSettings.serverHost) {
-      setConnectionStatus('searching');
-      void connectToServer(newSettings.serverHost, newSettings);
-    }
   }
 
   async function handleAuthenticated() {
-    setAuthReady(false);
-    await connectToServer(serverHost, settings);
+    await connectToServer(serverHost);
+  }
+
+  function handleChangeGateway() {
+    attempt.current += 1;
+    setGatewayBase('');
+    setAuthUser(null);
+    setBootstrap(null);
+    setConnectionStatus('offline');
   }
 
   async function handleLogout() {
+    attempt.current += 1;
     await logout();
     setAuthUser(null);
-    setChannels([{ id: 'general', title: 'General', updatedAt: Date.now() }]);
+    setChannels([]);
+    setActiveChannelId('');
     setMessagesByChannel({});
   }
 
   async function handleSwitchChannel(channelId: string) {
+    const id = attempt.current;
     setActiveChannelId(channelId);
     if (connectionStatus === 'connected') {
       try {
         await activateChannel(channelId);
+        if (id !== attempt.current) return;
         const messages = await fetchChannelMessages(channelId);
+        if (id !== attempt.current) return;
         setMessagesByChannel((current) => {
           const next = { ...current, [channelId]: messages };
           return next;
@@ -183,8 +185,11 @@ export default function App() {
   }
 
   async function handleCreateChannel(title: string, continueFromChannelId?: string) {
+    const id = attempt.current;
     const channel = await createChannel(title, continueFromChannelId);
+    if (id !== attempt.current) return;
     const workspace = await fetchChannelWorkspace();
+    if (id !== attempt.current) return;
     setChannels(workspace.channels);
     setActiveChannelId(workspace.activeChannelId || channel.id);
     setMessagesByChannel((current) => ({ ...current, [channel.id]: [] }));
@@ -200,28 +205,26 @@ export default function App() {
   }, []);
 
   const handleReloadChannel = useCallback(async (channelId: string) => {
+    const id = attempt.current;
     const messages = await fetchChannelMessages(channelId);
+    if (id !== attempt.current) return;
     setMessagesByChannel((current) => {
       const next = { ...current, [channelId]: messages };
       return next;
     });
   }, []);
 
-  if (!authReady) {
+  if (!bootstrap || connectionStatus !== 'connected') {
     return (
-      <main className="mobile-auth">
-        <div className="glass-card mobile-auth-card">
-          <div className="mobile-auth-mark">B</div>
-          <div className="status-label">BUNKER IDENTITY</div>
-          <h1>{connectionStatus === 'offline' ? 'Сервер недоступен' : 'Проверяем сессию'}</h1>
-          <p>Чаты и голос откроются только после проверки пользователя на локальном узле.</p>
-        </div>
-      </main>
+      <ConnectPage key={settings.serverHost} address={settings.serverHost}
+        connecting={connectionStatus === 'searching'} error={connectionError}
+        onConnect={(address) => void connectToServer(address, { persist: settings })} />
     );
   }
 
   if (!authUser) {
-    return <AuthPage bootstrapRequired={bootstrapRequired} onAuthenticated={() => void handleAuthenticated()} />;
+    return <AuthPage key={serverHost} origin={serverHost} bootstrap={bootstrap}
+      onAuthenticated={() => void handleAuthenticated()} onChangeGateway={handleChangeGateway} />;
   }
 
   return (
@@ -259,7 +262,7 @@ export default function App() {
           <StatusPage connectionStatus={connectionStatus} />
         )}
         {page === 'settings' && (
-          <SettingsPage onSettingsChange={handleSettingsChange} />
+          <SettingsPage onSettingsChange={handleSettingsChange} onChangeGateway={handleChangeGateway} />
         )}
       </div>
 

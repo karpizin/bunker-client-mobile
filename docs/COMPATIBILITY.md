@@ -4,11 +4,12 @@
 
 The mobile app, Bunker AI bundles and Core have independent version numbers. The public app checks the gateway release metadata, not the marketing version of the appliance.
 
-| Target | Android development candidate 0.2.4 |
+| Target | Android development candidate 0.2.5 |
 | --- | --- |
-| Released Core `>=0.3.0 <0.5.0`, auth and channels API `v1` | Declared gateway contract; test your exact node and device before use. |
+| Released Core `>=0.3.0 <0.6.0`, auth and channels API `v1` | Declared gateway contract; test your exact node and device before use. |
 | Bunker AI 1.1 | Contract tested against its Core 0.4.12 source. Connection to a clean installed bundle on an Android phone has not been qualified. |
 | Bunker AI 1.2 | Contract tested against the Core development baseline. The final 1.2 bundle still needs its own verification. |
+| Bunker AI 1.3 | Contract tested against Core 0.5.5 source. Versions up to 0.2.4 refuse Core 0.5. Connection to an installed 1.3 bundle on a phone has not been qualified. |
 | iPhone or iPad | No iOS project or distributable build in this repository. |
 | Store or signed release APK | Not currently distributed. [Debug APKs](DEVELOPMENT.md#android-apk) are available from CI and can also be built locally. |
 

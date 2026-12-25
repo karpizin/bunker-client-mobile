@@ -12,25 +12,25 @@ function release(version = '0.3.6', apis = { channels: 'v1', auth: 'v1' }) {
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
-test('accepts the legacy Core and the 1.1/1.2-target Core metadata', async (t) => {
+test('accepts the legacy Core and the 1.1, 1.2 and 1.3 Core metadata', async (t) => {
   let version = '0.3.2';
   t.mock.method(globalThis, 'fetch', async () => {
     return release(version);
   });
 
   const baseUrl = 'http://compatible.test';
-  for (const candidate of ['0.3.2', '0.4.11', '0.4.12', '0.4.12-rc.1']) {
+  for (const candidate of ['0.3.2', '0.4.11', '0.4.12', '0.4.12-rc.1', '0.5.0', '0.5.4', '0.5.5-rc.1']) {
     version = candidate;
     assert.equal((await assertGatewayCompatibility(baseUrl)).version, candidate);
   }
 });
 
 test('rejects an incompatible core version', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => release('0.5.0'));
+  t.mock.method(globalThis, 'fetch', async () => release('0.6.0'));
 
   await assert.rejects(
     assertGatewayCompatibility('http://future-core.test'),
-    /Unsupported gateway 0\.5\.0/,
+    /Unsupported gateway 0\.6\.0/,
   );
 });
 

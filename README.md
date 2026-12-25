@@ -6,7 +6,7 @@
 
 **An Android companion for a local Bunker AI node.** The phone is the interface; the node runs the model, keeps conversations, and handles speech. No cloud account is needed for local operation, but the phone still needs to reach the node over the network.
 
-> **Android development candidate: v0.2.4.** It targets Core **0.3.x and 0.4.x**, with auth and channels API **v1**. The Bunker AI 1.1 Core and the 1.2 development baseline have passed contract testing; a final device test against the installed bundles is still separate. This branch does not distribute a release APK or an iOS build. See [compatibility](docs/COMPATIBILITY.md).
+> **Android development candidate: v0.2.5.** It targets Core **0.3.x, 0.4.x and 0.5.x**, with auth and channels API **v1**. The Bunker AI 1.1 Core, the 1.2 development baseline and Core 0.5.5 (Bunker AI 1.3) have passed contract testing; a final device test against the installed bundles is still separate. This branch does not distribute a release APK or an iOS build. See [compatibility](docs/COMPATIBILITY.md).
 
 ## What is in the app
 

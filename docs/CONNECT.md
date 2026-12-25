@@ -2,11 +2,11 @@
 
 [Documentation home](../README.md) · [На русском](../README.ru.md)
 
-This guide covers the **0.2.4 Android development candidate**. See [compatibility](COMPATIBILITY.md) for version and device verification status.
+This guide covers the **0.2.5 Android development candidate**. See [compatibility](COMPATIBILITY.md) for version and device verification status.
 
 ## Before you start
 
-- A running Bunker AI node with **Core 0.3.x or 0.4.x**, auth API **v1** and channels API **v1**.
+- A running Bunker AI node with **Core 0.3.x, 0.4.x or 0.5.x**, auth API **v1** and channels API **v1**.
 - An Android device and a [debug APK from CI or a local build](DEVELOPMENT.md#android-apk).
 - An existing account, an invitation, or the node-issued one-time setup code if you are creating the first owner.
 - A trusted local network and a reachable **HTTPS gateway endpoint** with a certificate trusted by the phone. A host bound to its own loopback address is not visible from the phone.

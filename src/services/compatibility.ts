@@ -1,4 +1,4 @@
-export const CORE_VERSION_RANGE = '>=0.3.0 <0.5.0';
+export const CORE_VERSION_RANGE = '>=0.3.0 <0.6.0';
 export const SUPPORTED_CHANNEL_API = 'v1';
 export const SUPPORTED_AUTH_API = 'v1';
 
@@ -15,7 +15,7 @@ function supportsCoreVersion(version: string): boolean {
   if (!match) return false;
   const major = Number(match[1]);
   const minor = Number(match[2]);
-  return major === 0 && (minor === 3 || minor === 4);
+  return major === 0 && minor >= 3 && minor <= 5;
 }
 
 export async function assertGatewayCompatibility(

@@ -10,12 +10,11 @@ export interface ServerConfig {
 }
 
 export interface SystemStatus {
-  gateway: 'ONLINE' | 'OFFLINE';
-  qdrant: 'ONLINE' | 'OFFLINE';
-  ollama: 'READY' | 'DEGRADED';
-  defaultModel: string;
-  modelAvailable: boolean;
-  modelCount: number;
+  gateway?: string;
+  status?: string;
+  sqlite?: string;
+  runtime_profile?: string;
+  dependencies?: Record<string, { status: string; required: boolean }>;
 }
 
 export interface ChatMessage {

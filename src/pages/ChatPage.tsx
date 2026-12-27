@@ -56,9 +56,18 @@ export default function ChatPage({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const mounted = useRef(false);
   const activeChannel = channels.find((c) => c.id === activeChannelId) || channels[0];
   const messages = messagesByChannel[activeChannelId] || (activeChannel ? [buildWelcomeMessage(activeChannel.title)] : []);
   const messageCount = messages.length;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -86,10 +95,11 @@ export default function ChatPage({
 
     try {
       const response = await sendChat(trimmed, activeChannelId);
+      if (!mounted.current) return;
       addMessage('agent', response);
       await onReloadChannel(activeChannelId);
 
-      if (voiceEnabled) {
+      if (voiceEnabled && mounted.current) {
         setVoiceState('speaking');
         try {
           const audioBytes = await synthesizeSpeech(response);
@@ -100,7 +110,7 @@ export default function ChatPage({
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Ошибка запроса';
-      addMessage('system', `Ошибка: ${msg}`);
+      if (mounted.current) addMessage('system', `Ошибка: ${msg}`);
     } finally {
       setIsSending(false);
       setVoiceState('idle');
@@ -112,6 +122,10 @@ export default function ChatPage({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       mediaStreamRef.current = stream;
       const chunks: BlobPart[] = [];
       const recorder = new MediaRecorder(stream);
@@ -126,10 +140,12 @@ export default function ChatPage({
         mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
         mediaStreamRef.current = null;
         mediaRecorderRef.current = null;
+        if (!mounted.current) return;
 
         setVoiceState('transcribing');
         try {
           const text = await transcribeAudio(blob);
+          if (!mounted.current) return;
           setInput(text);
           await submitPrompt(text);
         } catch (err) {

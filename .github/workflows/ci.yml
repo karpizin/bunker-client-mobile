@@ -40,17 +40,24 @@ jobs:
       - run: npm run release:check
       - run: npm test
       - run: npm run lint
-      - if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
-        run: npm run build
-      - if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
-        run: npx cap sync android
+      - run: npm run build
+      - run: npx cap sync android
       - name: Set up Java for the native Android build
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        if: github.event_name != 'pull_request'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
       - name: Build the Android debug package
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        if: github.event_name != 'pull_request'
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
+      - name: Upload the Android debug APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bunker-client-mobile-android-debug-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

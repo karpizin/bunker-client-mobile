@@ -3,16 +3,19 @@ import test from 'node:test';
 import { gatewayOrigin } from '../src/services/gateway-origin.ts';
 import { authBootstrap, registrationCredential } from '../src/services/auth-contract.ts';
 
-test('accepts an explicit endpoint on an offline hotspot and converts a saved host', () => {
-  assert.equal(gatewayOrigin(' bunker.local '), 'https://bunker.local');
+test('completes a typed address with HTTP and the node port', () => {
+  assert.equal(gatewayOrigin(' bunker.local '), 'http://bunker.local:8787');
+  assert.equal(gatewayOrigin('192.168.8.10'), 'http://192.168.8.10:8787');
+  assert.equal(gatewayOrigin('10.0.0.5:9000'), 'http://10.0.0.5:9000');
+  assert.equal(gatewayOrigin('http://172.16.4.1:8080/'), 'http://172.16.4.1:8080');
   assert.equal(gatewayOrigin('https://172.16.4.1:8443/'), 'https://172.16.4.1:8443');
-  assert.equal(gatewayOrigin('bunker.local', 8080), 'https://bunker.local:8080');
   assert.equal(gatewayOrigin('http://127.0.0.1:4173'), 'http://127.0.0.1:4173');
 });
 
-test('refuses insecure LAN connections and addresses with embedded credentials', () => {
+test('refuses HTTP outside the local network and addresses with embedded credentials', () => {
   for (const address of [
-    'http://172.16.4.1:8080', 'http://localhost.example.com', 'ftp://bunker.local',
+    'example.com', '8.8.8.8', 'http://172.32.0.1', 'http://192.169.1.1', 'http://localhost.example.com',
+    'http://a.b.local.example.com', 'http://134744072', 'ftp://bunker.local', 'http://[fe80::1]',
     'https://user:pass@bunker.local', 'https://bunker.local/api', 'https://bunker.local/?token=x',
   ]) {
     assert.throws(() => gatewayOrigin(address), address);

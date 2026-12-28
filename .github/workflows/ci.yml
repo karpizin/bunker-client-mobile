@@ -61,3 +61,30 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+      - name: Start an Android emulator
+        if: github.event_name != 'pull_request'
+        env:
+          # avdmanager and the emulator disagree about the default place.
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/smoke"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$image" >/dev/null || true
+          ls "$ANDROID_HOME/emulator/emulator"
+          echo no | "$tools/avdmanager" create avd --name smoke --package "$image" --device pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >"$RUNNER_TEMP/smoke/emulator.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Find a node in the emulated Wi-Fi network
+        if: github.event_name != 'pull_request'
+        run: scripts/android-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/smoke"
+      - name: Upload the emulator evidence
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-smoke-${{ github.sha }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 7

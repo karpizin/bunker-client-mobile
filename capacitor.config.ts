@@ -7,6 +7,10 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
   },
+  android: {
+    // The page itself is https://localhost, the node answers over HTTP.
+    allowMixedContent: true,
+  },
 };
 
 export default config;

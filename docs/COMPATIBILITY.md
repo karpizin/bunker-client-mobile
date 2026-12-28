@@ -21,7 +21,7 @@ The machine-readable source of truth is [contracts/release.json](../contracts/re
 | --- | --- |
 | Text chat and channels | Implemented in the app against the gateway's channel API. The node owns the history. |
 | Account and session | The client handles both ordinary invites and the one-time first-owner setup code. A saved session is usable only at the same gateway address. |
-| Endpoint selection | Attempts `https://bunker.local` by default. A different HTTPS address can be entered before sign-in. No subnet scanning. |
+| Endpoint selection | Listens for `_bunker._tcp` and asks every address of the current subnet for the node marker. Another address can be entered before sign-in. Needs the node's `lan-ingress` (Core 1.4 line). |
 | Voice | Capture and playback paths and Android microphone permission are present. A native-device voice check is still required. |
 | System status | Gateway readiness and dependency health are displayed separately from basic connectivity. |
 | Maps and GPS navigation | Not a feature of this app. |

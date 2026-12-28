@@ -38,6 +38,8 @@ export type VoiceState = 'idle' | 'listening' | 'transcribing' | 'thinking' | 's
 
 export interface AppSettings {
   serverHost: string;
+  /** Id of the node behind serverHost; empty for addresses saved by older versions. */
+  nodeId: string;
   gatewayPort: number;
   whisperPort: number;
   piperPort: number;
@@ -47,6 +49,7 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   serverHost: '',
+  nodeId: '',
   gatewayPort: 8080,
   whisperPort: 8082,
   piperPort: 8083,

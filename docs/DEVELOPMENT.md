@@ -35,6 +35,8 @@ npx cap sync android
 
 The local output is `android/app/build/outputs/apk/debug/app-debug.apk`. Install debug builds only on a test device you control. The debug signature is not a Play Store or release signature and can differ across CI runs or local machines. Android may reject an update over an app signed with another key; use a clean test device or emulator rather than removing an app with data you need.
 
+`scripts/android-smoke.sh APK OUTPUT_DIR` installs the APK on a running emulator and checks that it finds a stand-in node in the emulated Wi-Fi network. CI runs it with every APK it builds.
+
 Run `npx cap sync android` after rebuilding the web assets and before rebuilding Android; Gradle packages the assets that have already been synced.
 
 ## Fast local checks

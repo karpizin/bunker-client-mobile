@@ -14,7 +14,7 @@
 | --- | --- |
 | Chat | Text conversations, channel switching, history from the node and live events |
 | Accounts | Sign-in, server-controlled registration and session storage |
-| Connection | Local HTTPS, manual address entry before sign-in and saved gateway settings |
+| Connection | Finds the node in the current Wi-Fi network, connects over local HTTP; manual address entry before sign-in |
 | Voice and status | Push-to-talk, playback and gateway readiness. These still need [device and bundle verification](docs/COMPATIBILITY.md#feature-status). |
 
 This repository builds the phone app only. It does not install a Bunker AI node, ship a model or maps, or turn the host computer into a Wi-Fi access point.

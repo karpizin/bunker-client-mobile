@@ -8,6 +8,6 @@ Include the affected client and Core versions, a short explanation of the impact
 
 ## Deployment boundary
 
-Development candidates from **0.2.4** require HTTPS for LAN connections and bind a stored session to its gateway address. HTTP is allowed only on the development loopback endpoints, not on the LAN. Do not expose the gateway on the Internet, bypass certificate checks, or weaken Android or firewall protections to make a connection work. Earlier 0.2.3 builds do not provide the same transport guarantees.
+Builds of the 1.4 line connect to a node over plain **HTTP inside the local network**: passwords and messages are protected by the Wi-Fi password alone, and a device in the same network can read them or pretend to be the node. The app accepts HTTP only for private addresses and `.local` names, binds a stored session to its gateway address, and warns when another node answers at the saved address; the warning catches mix-ups, not attackers. Do not expose the gateway on the Internet or weaken Android or firewall protections to make a connection work. Versions 0.2.4 and 0.2.5 required HTTPS.
 
 Build and dependency checks are described in the [dependency security policy](docs/DEPENDENCY_SECURITY.md). The mobile repository uses public CI without a deploy key for the private Core repository.

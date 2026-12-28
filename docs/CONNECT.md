@@ -9,27 +9,29 @@ This guide covers the **0.2.5 Android development candidate**. See [compatibilit
 - A running Bunker AI node with **Core 0.3.x, 0.4.x or 0.5.x**, auth API **v1** and channels API **v1**.
 - An Android device and a [debug APK from CI or a local build](DEVELOPMENT.md#android-apk).
 - An existing account, an invitation, or the node-issued one-time setup code if you are creating the first owner.
-- A trusted local network and a reachable **HTTPS gateway endpoint** with a certificate trusted by the phone. A host bound to its own loopback address is not visible from the phone.
+- A trusted Wi-Fi network shared with the node, or the node's own access point, and the node's **phone entrance** switched on (`lan-ingress enable phones`). A host bound to its own loopback address is not visible from the phone.
 
-Do not expose a gateway port to the Internet or disable certificate verification. If you use a local CA, add only the CA you explicitly trust to the Android device. The gateway address must match the certificate identity.
+**The connection is not encrypted.** Passwords and messages are protected by the Wi-Fi password alone, and another device in the same network can pretend to be the node. Use your own network with people you trust, not a hotel or office network. Do not expose the node to the Internet.
 
 ## First connection
 
 1. Connect the phone and the node to the same trusted, isolated network. Internet access is not needed for the app to talk to the node.
-2. Start the app. It tries `https://bunker.local` when no address is saved. Before signing in, you can enter another address, for example `https://192.168.8.1:8443`. That IP is an example, not the default.
+2. Start the app. It searches the network and opens the node when there is one; with several nodes it shows a list. If nothing is found, enter the address, for example `192.168.8.10`. The app adds the port 8787.
 3. Sign in, accept an invitation, or use the node's one-time setup code when prompted. After sign-in, **Настройки → Другой адрес узла** returns to the connection screen.
 4. Open a chat, send a short test message, and verify that its reply and history survive reopening the app.
 
-**Mac mini as a host:** the phone only needs a reachable gateway in the same LAN; it does not care whether that LAN came from a router or the Mac. A Mac-hosted Wi-Fi network does not itself expose a gateway bound to `localhost`. If the node is loopback-only, an operator must provision a trusted LAN HTTPS entry point. This repository does not configure macOS, an access point or a LAN entry point.
+**Mac mini as a host:** the phone only needs a reachable gateway in the same LAN; it does not care whether that LAN came from a router or the Mac. A Mac-hosted Wi-Fi network does not itself expose a gateway bound to `localhost`. The node's `lan-ingress` does that. This repository does not configure the node or an access point.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| The node does not appear | Try its real HTTPS address. Check network isolation, the port and the certificate. If the node is loopback-only, the phone has no path to it. |
+| The node does not appear | Check that the phone is in the node's network and that the phone entrance is on. A guest network usually keeps devices apart. Subnets larger than 254 addresses are searched only next to the phone's own address: enter the address by hand. |
+| "Another node answers at this address" | The router gave the address to another node. Search again or enter the address again. |
+| Sign-in is asked again | A session belongs to the node's address. Reserve the address in the router. |
 | The gateway is incompatible | Check the installed Core version and API versions. See [version status](COMPATIBILITY.md). |
 | The first-owner setup code is rejected | Get the current code from the local node. Do not use an invitation in place of it or disable bootstrap protection. |
-| An HTTP address is rejected | HTTPS is required for LAN connections. Only loopback HTTP is accepted for local development; `localhost` on the phone is not the Mac. |
+| An HTTP address is rejected | HTTP is accepted only for private addresses and `.local` names. Anything else needs HTTPS. |
 | Text works but voice does not | Check microphone permission and the node's speech services. See [feature status](COMPATIBILITY.md#feature-status). |
 | A session from an old app version is missing | 0.2.4 binds sessions to the selected address. Sign in again rather than moving a token between nodes. |
 

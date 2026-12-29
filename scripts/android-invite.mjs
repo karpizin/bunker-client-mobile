@@ -9,6 +9,7 @@ const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function screen() {
+  adb('shell', 'rm', '-f', '/sdcard/window.xml'); // a failed dump leaves the old one
   adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml');
   const xml = adb('exec-out', 'cat', '/sdcard/window.xml');
   writeFileSync(join(out, 'window.xml'), xml);
@@ -19,17 +20,24 @@ function screen() {
   });
 }
 
+function picture(name) {
+  writeFileSync(join(out, name), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+}
+
 async function find(what, matches) {
+  let last = '';
   for (let attempt = 0; attempt < 15; attempt += 1) {
     try {
       const found = screen().filter(matches);
       if (found.length) return found;
-    } catch {
-      // The screen is still moving.
+      last = 'other content';
+    } catch (error) {
+      last = String(error.stderr || error.message).trim(); // the screen may still be moving
     }
     await pause(1500);
   }
-  throw new Error(`not on the screen: ${what}`);
+  picture('missing.png');
+  throw new Error(`not on the screen: ${what} (${last})`);
 }
 
 const tap = ({ x, y }) => adb('shell', 'input', 'tap', String(x), String(y));
@@ -49,7 +57,7 @@ tap((await find('the sign-in button', (node) => node.text === 'Войти'))[0])
 tap((await find('the settings tab', says('Настройки')))[0]);
 tap((await find('the invite button', says('Пригласить человека')))[0]);
 await find('the invitation code', says('7KQ2-M9XT-4RBW'));
-writeFileSync(join(out, 'invite.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+picture('invite.png');
 tap((await find('the send button', (node) => node.text === 'Отправить'))[0]);
 await pause(4000);
 const focus = adb('shell', 'dumpsys', 'activity', 'activities').match(/(?:topResumedActivity|mResumedActivity).*/)?.[0] ?? '';

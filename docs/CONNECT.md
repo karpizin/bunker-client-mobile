@@ -18,9 +18,9 @@ This guide covers the **0.2.5 Android development candidate**. See [compatibilit
 1. Connect the phone and the node to the same trusted, isolated network. Internet access is not needed for the app to talk to the node.
 2. Start the app. It searches the network and opens the node when there is one; with several nodes it shows a list. If nothing is found, enter the address, for example `192.168.8.10`. The app adds the port 8787.
 3. Sign in, accept an invitation, or use the node's one-time setup code when prompted. After sign-in, **Настройки → Другой адрес узла** returns to the connection screen.
+4. Open a chat, send a short test message, and verify that its reply and history survive reopening the app.
 
 To add a person, the administrator opens **Настройки → Пригласить человека** and sends the code or reads it aloud. It works once, for an ordinary user, for 72 hours. The invited person connects to the same Wi-Fi, starts the app and chooses **У меня есть приглашение**. The code is shown once; if it is lost, create another.
-4. Open a chat, send a short test message, and verify that its reply and history survive reopening the app.
 
 **Mac mini as a host:** the phone only needs a reachable gateway in the same LAN; it does not care whether that LAN came from a router or the Mac. A Mac-hosted Wi-Fi network does not itself expose a gateway bound to `localhost`. The node's `lan-ingress` does that. This repository does not configure the node or an access point.
 

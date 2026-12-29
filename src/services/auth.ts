@@ -1,8 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-storage';
 
-import { getGatewayBase, setAuthToken } from './api';
-import { authBootstrap, registrationCredential, type AuthBootstrap } from './auth-contract';
+import { authenticatedHeaders, getGatewayBase, setAuthToken } from './api';
+import { authBootstrap, parseInvite, refusalText, registrationCredential, type AuthBootstrap, type Invite } from './auth-contract';
 
 const TOKEN_KEY = 'gateway_session_v1';
 let storageReady: Promise<void> | null = null;
@@ -113,11 +113,25 @@ async function createSession(path: string, body: Record<string, string>): Promis
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...body, client_type: 'mobile', device_name: `${Capacitor.getPlatform()} mobile` }),
   });
-  const payload = (await response.json()) as SessionGrant & { message?: string; error?: string };
-  if (!response.ok || !payload.token) throw new Error(payload.message || payload.error || 'Authentication failed');
+  const payload = await response.json().catch(() => null) as SessionGrant | null;
+  if (!response.ok || !payload?.token) throw new Error(refusalText(payload, response.status));
   if (getGatewayBase() !== origin) throw new Error('Адрес узла изменился. Войдите заново.');
   await saveSessionToken(origin, payload.token);
   return payload;
+}
+
+/** A one-time code for one ordinary user; the node allows this to its administrator. */
+export async function createInvite(): Promise<Invite> {
+  const response = await fetch(`${getGatewayBase()}/v1/auth/invites`, {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+    headers: authenticatedHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ role: 'user' }),
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(refusalText(payload, response.status));
+  return parseInvite(payload);
 }
 
 export async function logout(): Promise<void> {

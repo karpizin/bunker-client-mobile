@@ -2,13 +2,17 @@ import { useState, useEffect } from 'react';
 import type { AppSettings } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
 import { loadSettings, saveSettings } from '../services/storage';
+import InviteCard from './InviteCard';
+import { version } from '../../package.json';
 
 interface SettingsPageProps {
   onSettingsChange: (settings: AppSettings) => void;
   onChangeGateway: () => void;
+  /** Name of the node for its administrator; null for everybody else. */
+  inviteTo: string | null;
 }
 
-export default function SettingsPage({ onSettingsChange, onChangeGateway }: SettingsPageProps) {
+export default function SettingsPage({ onSettingsChange, onChangeGateway, inviteTo }: SettingsPageProps) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState(false);
 
@@ -42,6 +46,8 @@ export default function SettingsPage({ onSettingsChange, onChangeGateway }: Sett
 
         <button type="button" className="btn btn-ghost" onClick={onChangeGateway}>Другой адрес узла</button>
       </div>
+
+      {inviteTo !== null && <InviteCard node={inviteTo} />}
 
       {/* Voice & Language */}
       <div className="glass-card" style={{ marginBottom: 12 }}>
@@ -88,7 +94,7 @@ export default function SettingsPage({ onSettingsChange, onChangeGateway }: Sett
 
       {/* About */}
       <div style={{ textAlign: 'center', marginTop: 24, color: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }}>
-        BunkerAI Mobile v0.2.2<br />
+        BunkerAI Mobile v{version}<br />
         Offline Fortress Mode
       </div>
     </div>

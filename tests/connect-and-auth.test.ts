@@ -32,7 +32,7 @@ test('sends a one-time bootstrap token only to a server that requires it', () =>
 test('keeps ordinary registration and invites separate from first-owner setup', () => {
   const closed = authBootstrap({ bootstrap_required: false, invite_required: true });
   assert.throws(() => registrationCredential(closed, ''), /код приглашения/);
-  assert.deepEqual(registrationCredential(closed, ' invite-42 '), { invite_code: 'invite-42' });
+  assert.deepEqual(registrationCredential(closed, ' 7kq2-m9xt-4rbw '), { invite_code: '7KQ2-M9XT-4RBW' });
   const open = authBootstrap({ bootstrap_required: false, registration_open: true });
   assert.deepEqual(registrationCredential(open, ''), {});
   assert.throws(() => authBootstrap({ bootstrap_required: 'true' }), /неизвестный формат/);

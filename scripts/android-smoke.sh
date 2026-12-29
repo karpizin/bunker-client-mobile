@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the debug APK on a running emulator and checks that the app finds a
 # node in the emulated Wi-Fi network by itself and reaches it over HTTP. The
+# Then it signs in as the owner and creates an invitation on the screen. The
 # emulator sees this computer as 10.0.2.2, one address of its Wi-Fi subnet.
 set -euo pipefail
 apk=${1:?usage: android-smoke.sh APK OUTPUT_DIR}
@@ -24,6 +25,8 @@ for _ in $(seq 1 60); do
     adb exec-out cat /sdcard/window.xml >"$out/window.xml"
     if grep -q 'EditText' "$out/window.xml" && ! grep -q 'Искать в сети' "$out/window.xml"; then
       echo "the app found the node and offers sign-in"
+      cp "$out/window.xml" "$out/sign-in.xml"
+      node "$(dirname "$0")/android-invite.mjs" "$out"
       exit 0
     fi
   fi

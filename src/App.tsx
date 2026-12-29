@@ -6,7 +6,7 @@ import { gatewayOrigin } from './services/gateway-origin';
 import { probeGateway } from './services/compatibility';
 import { fetchGatewayMetadata } from './services/gateway-metadata';
 import { readMarker, searchNodes } from './services/node-finder';
-import { assertSameNode, type FoundNode } from './services/node-marker';
+import { assertSameNode, nodeTitle, type FoundNode } from './services/node-marker';
 import type { AuthBootstrap } from './services/auth-contract';
 import {
   setGatewayBase,
@@ -284,7 +284,8 @@ export default function App() {
           <StatusPage connectionStatus={connectionStatus} />
         )}
         {page === 'settings' && (
-          <SettingsPage onSettingsChange={handleSettingsChange} onChangeGateway={handleChangeGateway} />
+          <SettingsPage onSettingsChange={handleSettingsChange} onChangeGateway={handleChangeGateway}
+            inviteTo={authUser.role === 'admin' ? nodeTitle(settings.nodeId) : null} />
         )}
       </div>
 

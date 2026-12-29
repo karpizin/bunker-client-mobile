@@ -363,3 +363,14 @@ body {
 .toggle-switch.on .toggle-knob {
   transform: translateX(20px);
 }
+
+.invite-code {
+  margin: 12px 0;
+  text-align: center;
+  font: 700 26px var(--font-mono);
+  letter-spacing: 0.04em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.invite-note { color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin-bottom: 12px; }
